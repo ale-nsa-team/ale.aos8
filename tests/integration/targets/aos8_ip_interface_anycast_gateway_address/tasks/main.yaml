@@ -1,0 +1,480 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vrf RED no ip interface "irb1302"
+    - vrf RED no ip anycast-gateway-mac
+    - no ip interface "val 31"
+    - no vlan 31
+    - vrf default
+    - vrf RED no service 1300 sap port 1/1/21:10
+    - vrf RED no service 1300 sap port 1/1/21:20
+    - vrf RED no service 1300 sap port 1/1/22:20
+    - vrf RED no service 1300 sap port 1/1/22:40
+    - vrf RED no service 1300 sap port 1/1/21:30-32
+    - vrf RED no service 1300 sap port 1/1/21:0
+    - vrf RED no service 1300 sap port 1/1/21:all
+    - vrf RED no service 1300 sap port 1/1/21:20.30
+    - vrf RED no service 1300 sap linkagg 41:20
+    - vrf RED no service 1301 sap port 1/1/21:10
+    - vrf RED no service 1301 sap port 1/1/21:20
+    - vrf RED no service 1301 sap port 1/1/22:20
+    - vrf RED no service 1301 sap port 1/1/22:40
+    - vrf RED no service 1301 sap port 1/1/21:30-32
+    - vrf RED no service 1301 sap port 1/1/21:0
+    - vrf RED no service 1301 sap port 1/1/21:all
+    - vrf RED no service 1301 sap port 1/1/21:20.30
+    - vrf RED no service 1301 sap linkagg 41:20
+    - no service 1310 sap port 1/1/21:10
+    - no service 1310 sap port 1/1/21:20
+    - no service 1310 sap port 1/1/22:20
+    - no service 1310 sap port 1/1/22:40
+    - no service 1310 sap port 1/1/21:30-32
+    - no service 1310 sap port 1/1/21:0
+    - no service 1310 sap port 1/1/21:all
+    - no service 1310 sap port 1/1/21:20.30
+    - no service 1310 sap linkagg 41:20
+    - vrf RED no ip interface "irb1300"
+    - vrf RED no ip interface "irb1301"
+    - vrf RED no service 1300
+    - vrf RED no service 1301
+    - vrf RED no service 1302
+    - vrf RED no service 1303
+    - no service 1310
+    - no service 1311
+    - no service 1312
+    - no service 1313
+    - no service access port 1/1/21
+    - no service access port 1/1/22
+    - no service access port 1/1/23
+    - no service access linkagg 41
+    - no service access linkagg 42
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no vrf BLUE
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vrf create BLUE
+    - vrf default
+    - vrf RED service 1300 vxlan vnid 1300 bgp-evpn enable
+    - vrf RED service 1301 vxlan vnid 1301 bgp-evpn enable
+    - vrf RED service 1302 vxlan vnid 1302 bgp-evpn enable
+    - vrf RED ip anycast-gateway-mac auto
+    - vrf RED ip interface "irb1300" address 10.130.0.1 mask 255.255.255.0 service 1300
+    - vrf RED ip interface "irb1301" address 10.131.0.1 mask 255.255.255.0 service 1301
+    - vrf RED ip interface "irb1302" address 10.132.0.1 mask 255.255.255.0 service 1302
+    - vlan 31 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the anycast gateway address of two IP interfaces
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.254
+            vrf_name: RED
+          - if_name: irb1301
+            anycast_gateway_address: 10.131.0.254
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip interface "irb1300" anycast-gateway-address 10.130.0.254', 'vrf RED ip interface "irb1301" anycast-gateway-address 10.131.0.254']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb1300" .*anycast-gateway-address 10.130.0.254 ')
+          - cli.stdout is search('ip interface "irb1301" .*anycast-gateway-address 10.131.0.254 ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the anycast gateway address of two IP interfaces (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.254
+            vrf_name: RED
+          - if_name: irb1301
+            anycast_gateway_address: 10.131.0.254
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change one address and keep the other one
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.254
+            vrf_name: RED
+          - if_name: irb1301
+            anycast_gateway_address: 10.131.0.253
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip interface "irb1301" anycast-gateway-address 10.131.0.253']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb1301" .*anycast-gateway-address 10.131.0.253 ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change one address and keep the other one (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.254
+            vrf_name: RED
+          - if_name: irb1301
+            anycast_gateway_address: 10.131.0.253
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change an address in check mode
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.9
+            vrf_name: RED
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip interface "irb1300" anycast-gateway-address 10.130.0.9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb1300" .*anycast-gateway-address 10.130.0.254 ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use an IP interface that does not exist
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.9
+            default: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('IP interface irb1300 does not exist in the VRF default')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('(?m)^ip interface "irb1300"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use an IP interface that is bound to a VLAN
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: val 31
+            anycast_gateway_address: 10.31.0.9
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('is not bound to a service')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave the address out
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1302
+            vrf_name: RED
+        state: replaced
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('irb1302 needs anycast_gateway_address')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the anycast gateway addresses from the switch
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == [{''if_name'': ''irb1300'', ''anycast_gateway_address'': ''10.130.0.254'', ''vrf_name'': ''RED''}, {''if_name'': ''irb1301'', ''anycast_gateway_address'': ''10.131.0.253'',
+            ''vrf_name'': ''RED''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the address of an interface, replaced state
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.253
+            vrf_name: RED
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip interface "irb1300" anycast-gateway-address 10.130.0.253']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb1300" .*anycast-gateway-address 10.130.0.253 ')
+          - cli.stdout is search('ip interface "irb1301" .*anycast-gateway-address 10.131.0.253 ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the address of an interface, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.253
+            vrf_name: RED
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep the address of one interface only (every other one is removed)
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.253
+            vrf_name: RED
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED no ip interface "irb1301" anycast-gateway-address'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('"irb1301".*anycast')
+          - cli.stdout is search('ip interface "irb1300" .*anycast-gateway-address 10.130.0.253 ')
+          - cli.stdout is search('ip interface "irb1301" address 10.131.0.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the address of one interface only (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            anycast_gateway_address: 10.130.0.253
+            vrf_name: RED
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb 9
+            anycast_gateway_address: 10.9.0.254
+            vrf_name: GREEN
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf GREEN ip interface "irb 9" anycast-gateway-address 10.9.0.254']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        running_config: |
+          vrf RED ip interface "irb100" address 10.100.0.1 mask 255.255.255.0 service 100 anycast-gateway-address 10.100.0.254 ifindex 2
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''if_name'': ''irb100'', ''anycast_gateway_address'': ''10.100.0.254'', ''vrf_name'': ''RED''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the address of an interface
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip interface "irb1300" anycast-gateway-address']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('anycast-gateway-address')
+          - cli.stdout is search('ip interface "irb1300" address 10.130.0.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the address of an interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        config:
+          - if_name: irb1300
+            vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf RED ip interface "irb1302" anycast-gateway-address 10.132.0.254
+      ansible.netcommon.cli_command:
+        command: vrf RED ip interface "irb1302" anycast-gateway-address 10.132.0.254
+      changed_when: false
+    - name: Remove every anycast gateway address
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip interface "irb1302" anycast-gateway-address']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('anycast-gateway-address')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every anycast gateway address (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_anycast_gateway_address:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - vrf RED no ip interface "irb1302"
+        - vrf RED no ip anycast-gateway-mac
+        - no ip interface "val 31"
+        - no vlan 31
+        - vrf default
+        - vrf RED no service 1300 sap port 1/1/21:10
+        - vrf RED no service 1300 sap port 1/1/21:20
+        - vrf RED no service 1300 sap port 1/1/22:20
+        - vrf RED no service 1300 sap port 1/1/22:40
+        - vrf RED no service 1300 sap port 1/1/21:30-32
+        - vrf RED no service 1300 sap port 1/1/21:0
+        - vrf RED no service 1300 sap port 1/1/21:all
+        - vrf RED no service 1300 sap port 1/1/21:20.30
+        - vrf RED no service 1300 sap linkagg 41:20
+        - vrf RED no service 1301 sap port 1/1/21:10
+        - vrf RED no service 1301 sap port 1/1/21:20
+        - vrf RED no service 1301 sap port 1/1/22:20
+        - vrf RED no service 1301 sap port 1/1/22:40
+        - vrf RED no service 1301 sap port 1/1/21:30-32
+        - vrf RED no service 1301 sap port 1/1/21:0
+        - vrf RED no service 1301 sap port 1/1/21:all
+        - vrf RED no service 1301 sap port 1/1/21:20.30
+        - vrf RED no service 1301 sap linkagg 41:20
+        - no service 1310 sap port 1/1/21:10
+        - no service 1310 sap port 1/1/21:20
+        - no service 1310 sap port 1/1/22:20
+        - no service 1310 sap port 1/1/22:40
+        - no service 1310 sap port 1/1/21:30-32
+        - no service 1310 sap port 1/1/21:0
+        - no service 1310 sap port 1/1/21:all
+        - no service 1310 sap port 1/1/21:20.30
+        - no service 1310 sap linkagg 41:20
+        - vrf RED no ip interface "irb1300"
+        - vrf RED no ip interface "irb1301"
+        - vrf RED no service 1300
+        - vrf RED no service 1301
+        - vrf RED no service 1302
+        - vrf RED no service 1303
+        - no service 1310
+        - no service 1311
+        - no service 1312
+        - no service 1313
+        - no service access port 1/1/21
+        - no service access port 1/1/22
+        - no service access port 1/1/23
+        - no service access linkagg 41
+        - no service access linkagg 42
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no vrf BLUE
+        - no vrf RED
+      changed_when: false
+      failed_when: false

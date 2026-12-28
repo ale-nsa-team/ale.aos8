@@ -1,0 +1,473 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vrf RED no service 1300 sap port 1/1/21:10
+    - vrf RED no service 1300 sap port 1/1/21:20
+    - vrf RED no service 1300 sap port 1/1/22:20
+    - vrf RED no service 1300 sap port 1/1/22:40
+    - vrf RED no service 1300 sap port 1/1/21:30-32
+    - vrf RED no service 1300 sap port 1/1/21:0
+    - vrf RED no service 1300 sap port 1/1/21:all
+    - vrf RED no service 1300 sap port 1/1/21:20.30
+    - vrf RED no service 1300 sap linkagg 41:20
+    - vrf RED no service 1301 sap port 1/1/21:10
+    - vrf RED no service 1301 sap port 1/1/21:20
+    - vrf RED no service 1301 sap port 1/1/22:20
+    - vrf RED no service 1301 sap port 1/1/22:40
+    - vrf RED no service 1301 sap port 1/1/21:30-32
+    - vrf RED no service 1301 sap port 1/1/21:0
+    - vrf RED no service 1301 sap port 1/1/21:all
+    - vrf RED no service 1301 sap port 1/1/21:20.30
+    - vrf RED no service 1301 sap linkagg 41:20
+    - no service 1310 sap port 1/1/21:10
+    - no service 1310 sap port 1/1/21:20
+    - no service 1310 sap port 1/1/22:20
+    - no service 1310 sap port 1/1/22:40
+    - no service 1310 sap port 1/1/21:30-32
+    - no service 1310 sap port 1/1/21:0
+    - no service 1310 sap port 1/1/21:all
+    - no service 1310 sap port 1/1/21:20.30
+    - no service 1310 sap linkagg 41:20
+    - vrf RED no ip interface "irb1300"
+    - vrf RED no ip interface "irb1301"
+    - vrf RED no service 1300
+    - vrf RED no service 1301
+    - vrf RED no service 1302
+    - vrf RED no service 1303
+    - no service 1310
+    - no service 1311
+    - no service 1312
+    - no service 1313
+    - no service access port 1/1/21
+    - no service access port 1/1/22
+    - no service access port 1/1/23
+    - no service access linkagg 41
+    - no service access linkagg 42
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no vrf BLUE
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vrf create BLUE
+    - vrf default
+    - vrf RED service 1300 vxlan vnid 1300 bgp-evpn enable
+    - vrf RED service 1301 vxlan vnid 1301 bgp-evpn enable
+    - vrf RED service 1302 vxlan vnid 1302 bgp-evpn enable
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Enable the proxy on two services, with options on the second one
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+            vrf_name: RED
+            igmp_proxy: enable
+          - service_id: 1301
+            igmp_mld_proxy: enable
+            vrf_name: RED
+            mld_proxy: disable
+            smet_on_multihome: all
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1300 igmp-mld-proxy enable smet-on-multihome df', 'vrf RED service 1301 igmp-mld-proxy enable smet-on-multihome all', 'vrf RED service 1301 igmp-mld-proxy
+            enable igmp-proxy enable mld-proxy disable smet-capability enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED service 1300 igmp-mld-proxy enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('vrf RED service 1301 igmp-mld-proxy enable mld-proxy disable +smet-on-multihome all')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable the proxy on two services, with options on the second one (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+            vrf_name: RED
+            igmp_proxy: enable
+          - service_id: 1301
+            igmp_mld_proxy: enable
+            vrf_name: RED
+            mld_proxy: disable
+            smet_on_multihome: all
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a service that has the proxy and a new one in the same list
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+            mld_proxy: enable
+            smet_capability: enable
+            smet_on_multihome: df
+          - service_id: 1302
+            igmp_mld_proxy: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1302 igmp-mld-proxy enable smet-on-multihome df']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED service 1302 igmp-mld-proxy enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give a service that has the proxy and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+            mld_proxy: enable
+            smet_capability: enable
+            smet_on_multihome: df
+          - service_id: 1302
+            igmp_mld_proxy: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the options of a service
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_proxy: disable
+            smet_capability: disable
+          - service_id: 1301
+            smet_on_multihome: df
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1300 igmp-mld-proxy enable igmp-proxy disable mld-proxy enable smet-capability disable', 'vrf RED service 1301 igmp-mld-proxy disable', 'vrf RED service
+            1301 igmp-mld-proxy enable smet-on-multihome df', 'vrf RED service 1301 igmp-mld-proxy enable igmp-proxy enable mld-proxy disable smet-capability enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('vrf RED service 1300 igmp-mld-proxy enable igmp-proxy disable +smet-capability disable')
+          - cli.stdout is search('(?m)vrf RED service 1301 igmp-mld-proxy enable mld-proxy disable\\s*$')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the options of a service (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_proxy: disable
+            smet_capability: disable
+          - service_id: 1301
+            smet_on_multihome: df
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable the proxy in check mode
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1302
+            igmp_mld_proxy: disable
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1302 igmp-mld-proxy disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED service 1302 igmp-mld-proxy enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a service that does not exist
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1399
+            igmp_mld_proxy: enable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service 1399 does not exist')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the proxy of the services from the switch
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == [{''service_id'': 1300, ''igmp_mld_proxy'': ''enable'', ''vrf_name'': ''RED'', ''igmp_proxy'': ''disable'', ''smet_capability'': ''disable''}, {''service_id'': 1301, ''igmp_mld_proxy'':
+            ''enable'', ''vrf_name'': ''RED'', ''mld_proxy'': ''disable''}, {''service_id'': 1302, ''igmp_mld_proxy'': ''enable'', ''vrf_name'': ''RED''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a service match the task exactly (the options left out go back to their default value)
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1300 igmp-mld-proxy enable igmp-proxy enable mld-proxy enable smet-capability enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('(?m)vrf RED service 1300 igmp-mld-proxy enable\\s*$')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a service match the task exactly (the options left out go back to their default value) (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep the proxy of one service (it is disabled on the others)
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED service 1301 igmp-mld-proxy disable'' in result.commands'
+          - '''vrf RED service 1302 igmp-mld-proxy disable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED service 1300 igmp-mld-proxy enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('service 1301 igmp')
+          - cli.stdout is not search('service 1302 igmp')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the proxy of one service (it is disabled on the others) (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+            igmp_mld_proxy: enable
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 100
+            igmp_mld_proxy: enable
+            vrf_name: BLUE
+          - service_id: 130
+            igmp_mld_proxy: enable
+            default: true
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE service 100 igmp-mld-proxy enable smet-on-multihome df', 'service 130 igmp-mld-proxy enable smet-on-multihome df']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        running_config: |
+          vrf RED service 100 igmp-mld-proxy enable mld-proxy disable  smet-on-multihome all
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''service_id'': 100, ''igmp_mld_proxy'': ''enable'', ''vrf_name'': ''RED'', ''mld_proxy'': ''disable'', ''smet_on_multihome'': ''all''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable the proxy of a service
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1300 igmp-mld-proxy disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('igmp-mld-proxy')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable the proxy of a service (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        config:
+          - service_id: 1300
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf RED service 1301 igmp-mld-proxy enable
+      ansible.netcommon.cli_command:
+        command: vrf RED service 1301 igmp-mld-proxy enable
+      changed_when: false
+    - name: Disable the proxy of every service
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED service 1301 igmp-mld-proxy disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('igmp-mld-proxy')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable the proxy of every service (run again: nothing changes)'
+      ale.aos8.aos8_service_igmp_mld_proxy:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - vrf RED no service 1300 sap port 1/1/21:10
+        - vrf RED no service 1300 sap port 1/1/21:20
+        - vrf RED no service 1300 sap port 1/1/22:20
+        - vrf RED no service 1300 sap port 1/1/22:40
+        - vrf RED no service 1300 sap port 1/1/21:30-32
+        - vrf RED no service 1300 sap port 1/1/21:0
+        - vrf RED no service 1300 sap port 1/1/21:all
+        - vrf RED no service 1300 sap port 1/1/21:20.30
+        - vrf RED no service 1300 sap linkagg 41:20
+        - vrf RED no service 1301 sap port 1/1/21:10
+        - vrf RED no service 1301 sap port 1/1/21:20
+        - vrf RED no service 1301 sap port 1/1/22:20
+        - vrf RED no service 1301 sap port 1/1/22:40
+        - vrf RED no service 1301 sap port 1/1/21:30-32
+        - vrf RED no service 1301 sap port 1/1/21:0
+        - vrf RED no service 1301 sap port 1/1/21:all
+        - vrf RED no service 1301 sap port 1/1/21:20.30
+        - vrf RED no service 1301 sap linkagg 41:20
+        - no service 1310 sap port 1/1/21:10
+        - no service 1310 sap port 1/1/21:20
+        - no service 1310 sap port 1/1/22:20
+        - no service 1310 sap port 1/1/22:40
+        - no service 1310 sap port 1/1/21:30-32
+        - no service 1310 sap port 1/1/21:0
+        - no service 1310 sap port 1/1/21:all
+        - no service 1310 sap port 1/1/21:20.30
+        - no service 1310 sap linkagg 41:20
+        - vrf RED no ip interface "irb1300"
+        - vrf RED no ip interface "irb1301"
+        - vrf RED no service 1300
+        - vrf RED no service 1301
+        - vrf RED no service 1302
+        - vrf RED no service 1303
+        - no service 1310
+        - no service 1311
+        - no service 1312
+        - no service 1313
+        - no service access port 1/1/21
+        - no service access port 1/1/22
+        - no service access port 1/1/23
+        - no service access linkagg 41
+        - no service access linkagg 42
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no vrf BLUE
+        - no vrf RED
+      changed_when: false
+      failed_when: false

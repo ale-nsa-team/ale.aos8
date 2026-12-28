@@ -1,0 +1,266 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - no service bgp-evpn site-id
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the site and pod identifiers
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '1.1'
+          pod_id: 1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn site-id 1.1 pod-id 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 1.1 pod-id 1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the site and pod identifiers (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '1.1'
+          pod_id: 1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the pod only
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          pod_id: 2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service bgp-evpn site-id', 'service bgp-evpn site-id 1.1 pod-id 2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 1.1 pod-id 2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the pod only (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          pod_id: 2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the identifiers in check mode
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '3.3'
+          pod_id: 3
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service bgp-evpn site-id', 'service bgp-evpn site-id 3.3 pod-id 3']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 1.1 pod-id 2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Leave the pod out
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '2.2'
+        state: replaced
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('both needed')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 1.1 pod-id 2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the identifiers from the switch
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''site_id'': ''1.1'', ''pod_id'': 2}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Change both identifiers, replaced state
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '2.2'
+          pod_id: 1
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service bgp-evpn site-id', 'service bgp-evpn site-id 2.2 pod-id 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 2.2 pod-id 1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change both identifiers, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '2.2'
+          pod_id: 1
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change both identifiers, overridden state
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '2.3'
+          pod_id: 4
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service bgp-evpn site-id', 'service bgp-evpn site-id 2.3 pod-id 4']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn site-id 2.3 pod-id 4'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change both identifiers, overridden state (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '2.3'
+          pod_id: 4
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        config:
+          site_id: '1.2'
+          pod_id: 3
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['service bgp-evpn site-id 1.2 pod-id 3']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert a configuration line into structured data
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        running_config: |
+          service bgp-evpn site-id 1.2 pod-id 3
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''site_id'': ''1.2'', ''pod_id'': 3}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the identifiers
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service bgp-evpn site-id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('site-id')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the identifiers (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_site_id_pod_id:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - no service bgp-evpn site-id
+      changed_when: false
+      failed_when: false
