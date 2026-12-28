@@ -26,7 +26,7 @@ author:
   - Samuel Yip Kah Yean (@samuelyip74)
   - Mathias Guillemot (@mathias-gt)
 notes:
-  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
   - The task fails when the switch answers a command with an error.
 options:

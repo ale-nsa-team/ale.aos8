@@ -37,7 +37,7 @@ Parameters
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - The task fails when the switch answers a command with an error.
 
