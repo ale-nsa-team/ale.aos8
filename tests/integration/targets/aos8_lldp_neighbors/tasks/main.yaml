@@ -1,0 +1,52 @@
+---
+- name: Read the LLDP neighbors of the switch
+  ale.aos8.aos8_lldp_neighbors:
+    state: gathered
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - result.gathered.local_chassis_id is match('^([0-9a-f]{2}:){5}[0-9a-f]{2}$')
+      - result.gathered.local_system_name | length > 0
+      - result.gathered.local_port_map['1001'] == '1/1/1'
+      - result.gathered.local_port_map.values() | select('match', '^1/1/25A$') | list | length == 1
+      - result.gathered.neighbors is not string
+      - result.gathered.neighbors | selectattr('local_port', 'match', '^1/1/') | list | length == result.gathered.neighbors | length
+    fail_msg: '{{ result | to_json }}'
+- name: Convert command output into structured data
+  ale.aos8.aos8_lldp_neighbors:
+    running_config: |2
+        Chassis ID                   = 00:d0:1a:c1:ab:2b,
+        System Name                  = leaf2,
+        Management IP Address        = 1.1.1.1,
+      ---SPLIT---
+      Local Port 1/1/1 LLDP Info:
+        Port ID                     = 1001 (Locally assigned),
+      Local Port 1/1/25A LLDP Info:
+        Port ID                     = 1025 (Locally assigned),
+      ---SPLIT---
+      Remote LLDP nearest-bridge Agents on Local Port 1/1/1:
+
+          Chassis 00:d0:1a:c1:ab:ff, Port 1003:
+            Remote ID                   = 1,
+            System Name                 = (null),
+    state: parsed
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - 'result.parsed == {''local_chassis_id'': ''00:d0:1a:c1:ab:2b'', ''local_system_name'': ''leaf2'', ''local_mgmt_ip'': ''1.1.1.1'', ''local_port_map'': {''1001'': ''1/1/1'', ''1025'': ''1/1/25A''},
+        ''neighbors'': [{''local_port'': ''1/1/1'', ''remote_chassis_id'': ''00:d0:1a:c1:ab:ff'', ''remote_port_id'': ''1003'', ''remote_system_name'': None}]}'
+    fail_msg: '{{ result | to_json }}'
+- name: Read the neighbors again
+  ale.aos8.aos8_lldp_neighbors:
+    state: gathered
+  register: result
+- name: Check the filter that makes a list of links
+  ansible.builtin.assert:
+    that:
+      - '[result.gathered] | map(''ale.aos8.aos8_lldp_links'') | flatten | length == result.gathered.neighbors | rejectattr(''remote_chassis_id'', ''equalto'', result.gathered.local_chassis_id) | list |
+        length'
+    fail_msg: '{{ result | to_json }}'

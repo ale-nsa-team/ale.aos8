@@ -1,0 +1,54 @@
+---
+- name: Read what describes a backup of the switch
+  ale.aos8.aos8_config_backup:
+    state: gathered
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - result.gathered.aos_version is match('^8\.')
+      - result.gathered.working_version == result.gathered.aos_version
+      - result.gathered.certified_version is match('^8\.')
+      - result.gathered.platform is match('^OS')
+      - result.gathered.running_directory in ['working', 'certified']
+      - result.gathered.certify_status in ['certified', 'not_certified']
+      - result.gathered.synchronize_status is match('.*SYNCHRONIZED')
+      - result.gathered.snapshot_path == '/flash/netbox_backup.snap'
+    fail_msg: '{{ result | to_json }}'
+- name: Convert command output into structured data
+  ale.aos8.aos8_config_backup:
+    running_config: |2
+         /flash/working
+         Package           Release                 Size      Description         Secure Boot
+      -----------------+-------------------------+--------+---------------------+------------
+      Kaos.img          8.11.162.R01 relman@ba1a  -------- Alcatel-Lucent OS         No
+      ---SPLIT---
+         /flash/working
+         Package           Release                 Size      Description         Secure Boot
+      -----------------+-------------------------+--------+---------------------+------------
+      Kaos.img          8.11.162.R01 relman@ba1a  -------- Alcatel-Lucent OS         No
+      ---SPLIT---
+         /flash/working
+         Package           Release                 Size      Description         Secure Boot
+      -----------------+-------------------------+--------+---------------------+------------
+      Kaos.img          8.11.162.R01 relman@ba1a  -------- Alcatel-Lucent OS         No
+      ---SPLIT---
+      CONFIGURATION STATUS
+        Running CMM              : MASTER-PRIMARY,
+        Running configuration    : WORKING,
+        Certify/Restore Status   : CERTIFY NEEDED
+      SYNCHRONIZATION STATUS
+        Running Configuration    : NOT SYNCHRONIZED
+      ---SPLIT---
+      System:
+        Description:  Alcatel-Lucent Enterprise OS687024-SIM 8.11.162.R01 GA, August 19, 2026.,
+    state: parsed
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - 'result.parsed == {''aos_version'': ''8.11.162.R01'', ''working_version'': ''8.11.162.R01'', ''certified_version'': ''8.11.162.R01'', ''platform'': ''OS687024-SIM'', ''running_directory'': ''working'',
+        ''certify_status'': ''not_certified'', ''synchronize_status'': ''NOT SYNCHRONIZED'', ''snapshot_path'': ''/flash/netbox_backup.snap''}'
+    fail_msg: '{{ result | to_json }}'

@@ -1,0 +1,13 @@
+! IP Route Manager:
+ip router router-id 1.1.1.20
+ip route-map "R1" sequence-number 50 action permit
+ip import vrf RED all-routes
+ip import evi 50 all-routes
+ip import isid 1500 route-map "R1"
+
+! VRF:
+vrf create RED
+! IP Route Manager:
+vrf RED ip export all-routes
+vrf RED ip import vrf default all-routes
+vrf RED ip import evi 5000 all-routes

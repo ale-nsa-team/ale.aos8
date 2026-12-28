@@ -1,0 +1,370 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip export
+    - no vrf RED
+    - no vrf BLUE
+    - vrf create RED
+    - vrf default
+    - vrf create BLUE
+    - vrf default
+    - vrf RED ip route-map "R1" sequence-number 50 action permit
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Export the routes of two VRFs
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+          - vrf_name: BLUE
+            export_type: to_all_vrfs_all_routes
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip export all-routes', 'vrf BLUE ip export to-all-vrfs all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip export all-routes'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf BLUE ip export to-all-vrfs all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Export the routes of two VRFs (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+          - vrf_name: BLUE
+            export_type: to_all_vrfs_all_routes
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing export and a new one in the same list
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+          - export_type: all_routes
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip export all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip export all-routes'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip export all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing export and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+          - export_type: all_routes
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Filter an export with a route map (it is created again)
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: route_map
+            route_map: R1
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip export', 'vrf RED ip export route-map R1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf BLUE ip export to-all-vrfs all-routes'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('vrf RED ip export route-map "?R1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Filter an export with a route map (it is created again) (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: route_map
+            route_map: R1
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Export the filtered routes to every VRF
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: to_all_vrfs_route_map
+            route_map: R1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip export', 'vrf RED ip export to-all-vrfs route-map R1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('vrf RED ip export to-all-vrfs route-map "?R1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Export the filtered routes to every VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: to_all_vrfs_route_map
+            route_map: R1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change an export in check mode
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: BLUE
+            export_type: all_routes
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE no ip export', 'vrf BLUE ip export all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf BLUE ip export to-all-vrfs all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Leave the route map out
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: BLUE
+            export_type: route_map
+        state: replaced
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('route_map is needed when export_type is route_map')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf BLUE ip export to-all-vrfs all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the exports from the switch
+      ale.aos8.aos8_ip_export:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''vrf_name'': ''BLUE'', ''export_type'': ''to_all_vrfs_all_routes''} in result.gathered'
+          - '{''vrf_name'': ''RED'', ''export_type'': ''to_all_vrfs_route_map'', ''route_map'': ''R1''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one export (every other one is removed)
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip export'' in result.commands'
+          - '''vrf BLUE no ip export'' in result.commands'
+          - '''vrf RED ip export all-routes'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip export all-routes'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('BLUE ip export')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one export (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+            export_type: all_routes
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: GREEN
+            export_type: all_routes
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf GREEN ip export all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_export:
+        running_config: |
+          vrf RED ip export route-map "R1"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''vrf_name'': ''RED'', ''export_type'': ''route_map'', ''route_map'': ''R1''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the export of a VRF
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip export']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip export')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the export of a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        config:
+          - vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf BLUE ip export all-routes
+      ansible.netcommon.cli_command:
+        command: vrf BLUE ip export all-routes
+      changed_when: false
+    - name: Remove every export
+      ale.aos8.aos8_ip_export:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE no ip export']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip export')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every export (run again: nothing changes)'
+      ale.aos8.aos8_ip_export:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip export
+        - no vrf RED
+        - no vrf BLUE
+      changed_when: false
+      failed_when: false

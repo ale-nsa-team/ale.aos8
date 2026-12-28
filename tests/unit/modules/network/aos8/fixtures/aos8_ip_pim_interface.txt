@@ -1,0 +1,17 @@
+! IP Multicast:
+ip load pim
+ip pim interface "t20" hello-interval 60 triggered-hello 6 dr-priority 5 stub
+ip pim interface "to spine" 
+ip pim sparse admin-state disable
+ip pim dense admin-state disable
+
+! DVMRP:
+
+! IPMR:
+
+! VRF:
+vrf create RED
+! IP Multicast:
+vrf RED ip load pim
+vrf RED ip pim interface "r20" stub
+vrf RED ip pim sparse admin-state disable

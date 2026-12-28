@@ -1,0 +1,61 @@
+---
+- name: List the images of the working directory
+  ale.aos8.aos8_image_info:
+    state: gathered
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - result.gathered.directory == '/flash/working'
+      - result.gathered.images | length > 0
+      - result.gathered.images[0].filename is match('.*\.img$')
+      - result.gathered.images[0].release is match('^8\.')
+      - result.gathered.images[0].full_path == '/flash/working/' + result.gathered.images[0].filename
+    fail_msg: '{{ result | to_json }}'
+- name: List the images of another directory
+  ale.aos8.aos8_image_info:
+    directory: /flash/certified
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - result.gathered.directory == '/flash/certified'
+      - result.gathered.images is not string
+    fail_msg: '{{ result | to_json }}'
+- name: Convert command output into structured data
+  ale.aos8.aos8_image_info:
+    running_config: |2
+         /flash/working
+         Package           Release                 Size      Description         Secure Boot
+      -----------------+-------------------------+--------+---------------------+------------
+      Nos.img           8.10.302.R03              80683008 Alcatel-Lucent OS         No
+    state: parsed
+  register: result
+- name: Check the result
+  ansible.builtin.assert:
+    that:
+      - result is not changed
+      - 'result.parsed == {''directory'': ''/flash/working'', ''images'': [{''filename'': ''Nos.img'', ''release'': ''8.10.302.R03'', ''size_bytes'': 80683008, ''full_path'': ''/flash/working/Nos.img''}]}'
+    fail_msg: '{{ result | to_json }}'
+- name: Read the directory /flash/nothere
+  ale.aos8.aos8_image_info:
+    directory: /flash/nothere
+  register: result
+  failed_when: false
+- name: Check the message
+  ansible.builtin.assert:
+    that:
+      - '''/flash/nothere does not exist'' in result.msg'
+    fail_msg: '{{ result | to_json }}'
+- name: Read the directory /flash/working; reload
+  ale.aos8.aos8_image_info:
+    directory: /flash/working; reload
+  register: result
+  failed_when: false
+- name: Check the message
+  ansible.builtin.assert:
+    that:
+      - '''must be a path under /flash'' in result.msg'
+    fail_msg: '{{ result | to_json }}'
