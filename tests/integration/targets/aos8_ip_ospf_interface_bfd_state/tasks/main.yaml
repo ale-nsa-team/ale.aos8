@@ -1,0 +1,381 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip interface "val 31"
+    - no ip interface "val32"
+    - no vrf RED
+    - no vlan 31-33
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vlan 31 admin-state enable
+    - vlan 32 admin-state enable
+    - vlan 33 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+    - ip interface "val32" address 10.32.0.1 mask 255.255.255.0 vlan 32
+    - vrf RED ip interface "red33" address 10.33.0.1 mask 255.255.255.0 vlan 33
+    - ip load ospf
+    - ip ospf area 0.0.0.0
+    - ip ospf area 0.0.0.7
+    - ip ospf interface "val 31"
+    - ip ospf interface "val32"
+    - vrf RED ip load ospf
+    - vrf RED ip ospf area 0.0.0.0
+    - vrf RED ip ospf interface "red33"
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the BFD state of two interfaces
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+          - interface_name: red33
+            bfd_state: enable
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val 31" bfd-state enable', 'vrf RED ip ospf interface "red33" bfd-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf interface "red33" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the BFD state of two interfaces (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+          - interface_name: red33
+            bfd_state: enable
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an interface already set and another one in the same list
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+            default: true
+          - interface_name: val32
+            bfd_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val32" bfd-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val32" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an interface already set and another one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+            default: true
+          - interface_name: val32
+            bfd_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set the BFD state in check mode
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val32
+            bfd_state: disable
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val32" bfd-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val32" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use an interface that OSPF does not have
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: nothere
+            bfd_state: enable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('nothere')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the BFD state from the switch
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''interface_name'': ''val32'', ''bfd_state'': ''enable''} in result.gathered'
+          - '{''interface_name'': ''red33'', ''bfd_state'': ''enable'', ''vrf_name'': ''RED''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Set it back to the default value, replaced state
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: disable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val 31" bfd-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val32" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"val 31" bfd-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set it back to the default value, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: disable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set one interface and put every other one back to the default value
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''ip ospf interface "val32" bfd-state disable'' in result.commands'
+          - '''vrf RED ip ospf interface "red33" bfd-state disable'' in result.commands'
+          - '''ip ospf interface "val 31" bfd-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"val32" bfd-state enable')
+          - cli.stdout is not search('"red33" bfd-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set one interface and put every other one back to the default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+            bfd_state: enable
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip ospf interface "val32" bfd-state enable
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val32" bfd-state enable
+      changed_when: false
+    - name: Prepare the case - vrf RED ip ospf interface "red33" bfd-state enable
+      ansible.netcommon.cli_command:
+        command: vrf RED ip ospf interface "red33" bfd-state enable
+      changed_when: false
+    - name: Put one interface back to the default value
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val 31" bfd-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val32" bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val 31"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"val 31" bfd-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put one interface back to the default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an interface without the BFD state
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: val 31
+        state: replaced
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('val 31 needs bfd_state')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Put every interface back to the default value
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val32" bfd-state disable', 'vrf RED ip ospf interface "red33" bfd-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('" bfd-state enable')
+          - cli.stdout is not search('" bfd-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put every interface back to the default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        config:
+          - interface_name: users
+            bfd_state: enable
+            vrf_name: BLUE
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip ospf interface "users" bfd-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_ospf_interface_bfd_state:
+        running_config: |
+          ip ospf interface "users"
+          ip ospf interface "users" bfd-state enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''interface_name'': ''users'', ''bfd_state'': ''enable''}]'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip ospf interface "val 31"
+        - no ip ospf interface "val32"
+        - no ip ospf area 0.0.0.7
+        - no ip ospf area 0.0.0.0
+        - vrf default
+        - no ip interface "val 31"
+        - no ip interface "val32"
+        - no vrf RED
+        - no vlan 31-33
+      changed_when: false
+      failed_when: false

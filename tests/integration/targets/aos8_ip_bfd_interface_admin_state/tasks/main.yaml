@@ -1,0 +1,385 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip interface "val 31"
+    - no ip interface "val32"
+    - no vrf RED
+    - no vlan 31-33
+    - no ipv6 interface "val v6"
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vlan 31 admin-state enable
+    - vlan 32 admin-state enable
+    - vlan 33 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+    - ip interface "val32" address 10.32.0.1 mask 255.255.255.0 vlan 32
+    - vrf RED ip interface "red33" address 10.33.0.1 mask 255.255.255.0 vlan 33
+    - vrf default
+    - ipv6 interface "val v6" vlan 32
+    - ip bfd interface "val 31"
+    - ip bfd interface "val32"
+    - ipv6 bfd interface "val v6"
+    - vrf RED ip bfd interface "red33"
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Enable BFD interfaces, IPv4, IPv6 and in a VRF
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+          - if_name: val v6
+            ip_version: ipv6
+            admin_state: enable
+          - if_name: red33
+            ip_version: ip
+            admin_state: enable
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val 31" admin-state enable', 'ipv6 bfd interface "val v6" admin-state enable', 'vrf RED ip bfd interface "red33" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ipv6 bfd interface "val v6" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip bfd interface "red33" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable BFD interfaces, IPv4, IPv6 and in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+          - if_name: val v6
+            ip_version: ipv6
+            admin_state: enable
+          - if_name: red33
+            ip_version: ip
+            admin_state: enable
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an interface already enabled and another one in the same list
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+            default: true
+          - if_name: val32
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val32" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd interface "val32" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an interface already enabled and another one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+            default: true
+          - if_name: val32
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable an interface in check mode
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val32
+            ip_version: ip
+            admin_state: disable
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val32" admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val32" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use an interface that BFD does not have
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: nothere
+            ip_version: ip
+            admin_state: enable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('nothere')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the state of the BFD interfaces from the switch
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''if_name'': ''red33'', ''ip_version'': ''ip'', ''admin_state'': ''enable'', ''vrf_name'': ''RED''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable a BFD interface
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: disable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val 31" admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val32" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bfd interface "val 31" admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable a BFD interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: disable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Enable one interface and disable every other one
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''ip bfd interface "val32" admin-state disable'' in result.commands'
+          - '''ipv6 bfd interface "val v6" admin-state disable'' in result.commands'
+          - '''vrf RED ip bfd interface "red33" admin-state disable'' in result.commands'
+          - '''ip bfd interface "val 31" admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd interface "val32"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bfd interface "val32" admin-state enable')
+          - cli.stdout is not search('red33" admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable one interface and disable every other one (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+            ip_version: ip
+            admin_state: enable
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip bfd interface "val32" admin-state enable
+      ansible.netcommon.cli_command:
+        command: ip bfd interface "val32" admin-state enable
+      changed_when: false
+    - name: Prepare the case - vrf RED ip bfd interface "red33" admin-state enable
+      ansible.netcommon.cli_command:
+        command: vrf RED ip bfd interface "red33" admin-state enable
+      changed_when: false
+    - name: Disable one interface, deleted state
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val 31" admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val 31"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd interface "val32" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bfd interface "val 31" admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable one interface, deleted state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: val 31
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable every BFD interface
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd interface "val32" admin-state disable', 'vrf RED ip bfd interface "red33" admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd interface "val32"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable every BFD interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        config:
+          - if_name: users
+            ip_version: ip
+            admin_state: enable
+            vrf_name: BLUE
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip bfd interface "users" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_bfd_interface_admin_state:
+        running_config: "ip bfd interface \"users\" \nip bfd interface \"users\" admin-state enable\nip bfd interface \"guests\" \n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''if_name'': ''users'', ''ip_version'': ''ip'', ''admin_state'': ''enable''}, {''if_name'': ''guests'', ''ip_version'': ''ip'', ''admin_state'': ''disable''}]'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip bfd interface "val 31"
+        - no ip bfd interface "val32"
+        - no ipv6 bfd interface "val v6"
+        - no ipv6 interface "val v6"
+        - vrf default
+        - no ip interface "val 31"
+        - no ip interface "val32"
+        - no vrf RED
+        - no vlan 31-33
+      changed_when: false
+      failed_when: false

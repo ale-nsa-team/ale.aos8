@@ -1,0 +1,18 @@
+! OSPF:
+ip load ospf
+ip ospf area 0.0.0.0
+ip ospf area 0.0.0.1
+ip ospf area 0.0.0.3
+ip ospf area 0.0.0.3 type stub
+ip ospf area 0.0.0.3 summary disable 
+ip ospf area 0.0.0.4
+ip ospf area 0.0.0.4 type nssa
+ip ospf area 0.0.0.4 default-metric 0 
+ip ospf interface "t20"
+ip ospf interface "t20" area 0.0.0.9
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip load ospf
+vrf RED ip ospf area 0.0.0.0

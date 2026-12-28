@@ -1,0 +1,260 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - ip bfd admin-state disable
+    - ip bfd echo-interval 300
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the BFD minimum echo receive interval
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 200
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 200']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the BFD minimum echo receive interval (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 200
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set the BFD minimum echo receive interval in check mode
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 250
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 250']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - ip bfd admin-state enable
+      ansible.netcommon.cli_command:
+        command: ip bfd admin-state enable
+      changed_when: false
+    - name: Set a BFD minimum echo receive interval while BFD is enabled
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 250
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('Disable BFD global admin status')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - ip bfd admin-state disable
+      ansible.netcommon.cli_command:
+        command: ip bfd admin-state disable
+      changed_when: false
+    - name: Give a value that is not valid
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 0
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Set another BFD minimum echo receive interval, replaced state
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 350
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 350']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 350'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set another BFD minimum echo receive interval, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 350
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the BFD minimum echo receive interval from the switch
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''echo_interval'': 350}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Set another BFD minimum echo receive interval, overridden state
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 200
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 200']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd echo-interval 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set another BFD minimum echo receive interval, overridden state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 200
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the BFD minimum echo receive interval back to its default value
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 300']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('bfd echo-interval')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the BFD minimum echo receive interval back to its default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        config:
+          echo_interval: 100
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip bfd echo-interval 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_bfd_echo_interval:
+        running_config: |
+          ip bfd echo-interval 200
+          ip bfd interface "t20" echo-interval 300
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''echo_interval'': 200}'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip bfd admin-state disable
+        - ip bfd echo-interval 300
+      changed_when: false
+      failed_when: false

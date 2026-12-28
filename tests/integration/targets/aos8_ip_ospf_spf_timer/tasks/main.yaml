@@ -1,0 +1,375 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - ip load ospf
+    - vrf RED ip load ospf
+    - vrf default
+    - ip ospf spf-timer delay 5 hold 10
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set both SPF timers
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 20
+          hold: 35
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer delay 20', 'ip ospf spf-timer hold 35']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 20'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer hold 35'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set both SPF timers (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 20
+          hold: 35
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change one SPF timer
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 0
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer delay 0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer hold 35'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change one SPF timer (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 0
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set an SPF timer in a VRF
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+          hold: 50
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip ospf spf-timer hold 50']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip ospf spf-timer hold 50'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer hold 35'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set an SPF timer in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+          hold: 50
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change an SPF timer in check mode
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          hold: 99
+          default: true
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer hold 99']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer hold 35'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a value that is not valid
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 70000
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 0'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give no timer
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('config needs delay or hold')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the SPF timers of the default VRF
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''delay'': 0, ''hold'': 35}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the SPF timers of a VRF
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''delay'': 5, ''hold'': 50, ''vrf_name'': ''RED''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Set only the hold time (the delay goes back to its default value)
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          hold: 25
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer delay 5', 'ip ospf spf-timer hold 25']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer hold 25'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip ospf spf-timer delay')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set only the hold time (the delay goes back to its default value) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          hold: 25
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Go back to the default values
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 5
+          hold: 10
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer hold 10']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('hold 25')
+          - cli.stdout is search('vrf RED ip ospf spf-timer hold 50')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Go back to the default values (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 5
+          hold: 10
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the timers of a VRF back to their default values
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip ospf spf-timer hold 10']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('spf-timer')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the timers of a VRF back to their default values (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip ospf spf-timer delay 1 hold 2
+      ansible.netcommon.cli_command:
+        command: ip ospf spf-timer delay 1 hold 2
+      changed_when: false
+    - name: Put the timers back to their default values
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf spf-timer delay 5', 'ip ospf spf-timer hold 10']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('spf-timer')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the timers back to their default values (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        config:
+          delay: 1
+          hold: 2
+          vrf_name: BLUE
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip ospf spf-timer delay 1', 'vrf BLUE ip ospf spf-timer hold 2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_ospf_spf_timer:
+        running_config: "ip ospf spf-timer delay 3 \nvrf RED ip ospf spf-timer hold 4 \n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''delay'': 3, ''hold'': 10}'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip ospf spf-timer delay 5 hold 10
+        - no vrf RED
+      changed_when: false
+      failed_when: false

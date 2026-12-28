@@ -1,0 +1,8 @@
+! OSPF:
+ip load ospf
+ip ospf bfd-state enable
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip ospf bfd-state enable
