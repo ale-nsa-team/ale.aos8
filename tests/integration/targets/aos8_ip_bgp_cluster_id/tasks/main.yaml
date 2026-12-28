@@ -1,0 +1,295 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - ip load bgp
+    - vrf default
+    - ip bgp admin-state disable
+    - no ip bgp neighbor 10.10.10.21
+    - no ip bgp neighbor 10.10.10.22
+    - no ip bgp neighbor 10.10.10.23
+    - ip bgp cluster-id 0.0.0.0
+    - no ip bgp client-to-client reflection
+    - no ip bgp evpn-fabric-autonomous-system
+    - no ip bgp address-family evpn
+    - ip bgp bfd-state disable
+    - ip bgp autonomous-system 1
+    - ip bgp autonomous-system 65001
+    - ip bgp address-family evpn
+    - ip bgp client-to-client reflection
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the BGP cluster ID
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp cluster-id 1.1.1.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 1.1.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the BGP cluster ID (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set it in check mode
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 2.2.2.2
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp cluster-id 2.2.2.2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 1.1.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Change the BGP cluster ID, replaced state
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 2.2.2.2
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp cluster-id 2.2.2.2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 2.2.2.2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the BGP cluster ID, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 2.2.2.2
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change it back, overridden state
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp cluster-id 1.1.1.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 1.1.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change it back, overridden state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a value that is not valid
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.999
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 1.1.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give two values
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+          - ip_address: 2.2.2.2
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('takes one entry')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip bgp admin-state enable
+      ansible.netcommon.cli_command:
+        command: ip bgp admin-state enable
+      changed_when: false
+    - name: Change it while BGP is enabled
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 2.2.2.2
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('You must disable BGP protocol')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp cluster-id 1.1.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the BGP cluster ID from the switch
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == [{''ip_address'': ''1.1.1.1''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip bgp admin-state disable
+      ansible.netcommon.cli_command:
+        command: ip bgp admin-state disable
+      changed_when: false
+    - name: Put it back to its default value
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp cluster-id 0.0.0.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip bgp cluster-id 1.1.1.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put it back to its default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        config:
+          - ip_address: 1.1.1.1
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip bgp cluster-id 1.1.1.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_bgp_cluster_id:
+        running_config: |
+          ip load bgp
+          ip bgp cluster-id 1.1.1.1
+          vrf RED ip bgp cluster-id 2.2.2.2
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''ip_address'': ''1.1.1.1''}]'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip bgp admin-state disable
+        - no ip bgp neighbor 10.10.10.21
+        - no ip bgp neighbor 10.10.10.22
+        - no ip bgp neighbor 10.10.10.23
+        - ip bgp cluster-id 0.0.0.0
+        - no ip bgp client-to-client reflection
+        - no ip bgp evpn-fabric-autonomous-system
+        - no ip bgp address-family evpn
+        - ip bgp bfd-state disable
+        - ip bgp autonomous-system 1
+      changed_when: false
+      failed_when: false

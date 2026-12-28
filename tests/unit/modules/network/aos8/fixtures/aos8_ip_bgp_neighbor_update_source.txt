@@ -1,0 +1,30 @@
+! BGP:
+ip load bgp
+ip bgp autonomous-system 65001
+ip bgp evpn-fabric-autonomous-system 1000
+ip bgp client-to-client reflection
+ip bgp cluster-id 1.1.1.1
+ip bgp bfd-state enable
+ip bgp address-family evpn
+ip bgp neighbor 1.1.1.20
+ip bgp neighbor 1.1.1.20 remote-as 65021
+ip bgp neighbor 1.1.1.20 route-reflector-client
+ip bgp neighbor 1.1.1.20 update-source "Loopback0"
+ip bgp neighbor 1.1.1.20 bfd-state enable
+ip bgp neighbor 1.1.1.20 evpn-nbr-type-fabric
+ip bgp neighbor 1.1.1.20 activate-evpn
+ip bgp neighbor 1.1.1.20 admin-state enable
+ip bgp neighbor 1.1.1.20 ttl-security 2
+ip bgp neighbor 1.1.1.30
+ip bgp neighbor 1.1.1.40
+ip bgp neighbor 1.1.1.40 remote-as 65040
+ip bgp neighbor 1.1.1.40 ebgp-multihop 5
+ip bgp admin-state enable
+
+! VRF:
+vrf create RED
+! BGP:
+vrf RED ip load bgp
+vrf RED ip bgp autonomous-system 65099
+vrf RED ip bgp neighbor 3.3.3.3
+vrf RED ip bgp neighbor 3.3.3.3 remote-as 65098
