@@ -23,7 +23,15 @@ class HostnameArgs(object):  # pylint: disable=R0903
         "running_config": {"type": "str"},
         "state": {
             "type": "str",
-            "choices": ["merged", "replaced", "overridden", "gathered", "rendered", "parsed"],
+            "choices": [
+                "merged",
+                "replaced",
+                "overridden",
+                "deleted",
+                "gathered",
+                "rendered",
+                "parsed",
+            ],
             "default": "merged",
         },
     }

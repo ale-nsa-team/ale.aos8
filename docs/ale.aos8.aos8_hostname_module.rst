@@ -15,7 +15,7 @@ Synopsis
 --------
 
 - This module manages the system name of Alcatel-Lucent Enterprise OmniSwitch devices running AOS 8.
-- AOS has no command to remove the system name, so this module has no ``deleted`` state.
+- AOS has no command to remove the system name. ``deleted`` sets it to "(none)", which takes it out of the configuration. A switch that restarts without a system name can give itself a default one.
 - The system name is one value, so ``merged``, ``replaced`` and ``overridden`` do the same thing.
 
 Parameters
@@ -43,13 +43,13 @@ Parameters
      - Text to convert into structured data. Only used with ``state=parsed``. Give the output of ``show configuration snapshot | grep '^system name'`` from the switch.
    * - ``state``
      - str
-     - ``merged`` (default), ``replaced``, ``overridden``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given entry match the task exactly. Attributes that are left out go back to their default value. ``overridden`` makes the whole resource match the task. Entries found on the switch that are not in the task are removed. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given entry match the task exactly. Attributes that are left out go back to their default value. ``overridden`` makes the whole resource match the task. Entries found on the switch that are not in the task are removed. ``deleted`` takes the system name out of the configuration. ``config`` is not needed. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - After a change, the configuration is saved to flash with ``write memory flash-synchro``, unless ``ansible_aos_write_memory_flash`` is set to ``false``. Saving needs ``ansible_command_timeout`` to be 60 seconds or more.
 
@@ -92,6 +92,14 @@ Examples
     # ---------------------------
     # system name "val-os1"
 
+    - name: Remove the system name
+      ale.aos8.aos8_hostname:
+        state: deleted
+
+    # Commands sent to the switch
+    # ---------------------------
+    # system name "(none)"
+
     - name: Show the command for a system name without connecting to the switch
       ale.aos8.aos8_hostname:
         config:
@@ -128,11 +136,11 @@ Return values
      - The configuration found on the switch after the module ran.
    * - ``before``
      - dict
-     - when ``state`` is ``merged`` or ``replaced`` or ``overridden``
+     - when ``state`` is ``merged`` or ``replaced`` or ``overridden`` or ``deleted``
      - The configuration found on the switch before the module ran.
    * - ``commands``
      - list
-     - when ``state`` is ``merged`` or ``replaced`` or ``overridden``
+     - when ``state`` is ``merged`` or ``replaced`` or ``overridden`` or ``deleted``
      - The commands sent to the switch. In check mode, the commands that would be sent. Sample: ``["system name \"core-sw-1\""]``
    * - ``gathered``
      - dict
