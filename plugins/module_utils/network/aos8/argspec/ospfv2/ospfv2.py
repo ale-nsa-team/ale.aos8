@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -25,6 +24,8 @@ class OspfV2_Args(object):  # pylint: disable=R0903
                     "elements": "dict",
                     "options": {
                         "area_id": {"type": "str", "required": True},
+                        "type": {"type": "str", "choices": ["normal", "stub", "nssa"]},
+                        "summary": {"type": "str", "choices": ["enable", "disable"]},
                         "interfaces": {
                             "type": "list",
                             "elements": "dict",
@@ -35,12 +36,68 @@ class OspfV2_Args(object):  # pylint: disable=R0903
                         },
                     },
                 },
+                "bfd": {"type": "bool"},
+                "timers": {
+                    "type": "dict",
+                    "options": {
+                        "spf": {
+                            "type": "dict",
+                            "options": {"delay": {"type": "int"}, "hold": {"type": "int"}},
+                        },
+                    },
+                },
+                "vrfs": {
+                    "type": "list",
+                    "elements": "dict",
+                    "options": {
+                        "vrf": {"type": "str", "required": True},
+                        "admin_state": {"type": "str", "choices": ["enable", "disable"]},
+                        "areas": {
+                            "type": "list",
+                            "elements": "dict",
+                            "options": {
+                                "area_id": {"type": "str", "required": True},
+                                "type": {"type": "str", "choices": ["normal", "stub", "nssa"]},
+                                "summary": {"type": "str", "choices": ["enable", "disable"]},
+                                "interfaces": {
+                                    "type": "list",
+                                    "elements": "dict",
+                                    "options": {
+                                        "interface": {"type": "str", "required": True},
+                                        "admin_state": {
+                                            "type": "str",
+                                            "choices": ["enable", "disable"],
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        "bfd": {"type": "bool"},
+                        "timers": {
+                            "type": "dict",
+                            "options": {
+                                "spf": {
+                                    "type": "dict",
+                                    "options": {"delay": {"type": "int"}, "hold": {"type": "int"}},
+                                },
+                            },
+                        },
+                    },
+                },
             },
         },
         "running_config": {"type": "str"},
         "state": {
             "type": "str",
-            "choices": ["merged", "replaced", "overridden", "deleted", "gathered", "rendered", "parsed"],
+            "choices": [
+                "merged",
+                "replaced",
+                "overridden",
+                "deleted",
+                "gathered",
+                "rendered",
+                "parsed",
+            ],
             "default": "merged",
         },
     }

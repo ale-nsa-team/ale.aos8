@@ -17,8 +17,8 @@ DOCUMENTATION = r"""
 module: aos8_ospfv2
 short_description: Resource module to configure OSPFv2
 description:
-  - This module manages the OSPFv2 global state, areas and interfaces of the default VRF on Alcatel-Lucent
-    Enterprise OmniSwitch devices running AOS 8.
+  - This module manages the OSPFv2 state, areas, interfaces and timers on Alcatel-Lucent Enterprise
+    OmniSwitch devices running AOS 8, in the default VRF and in other VRFs.
   - The module loads the OSPF software (C(ip load ospf)) when it is not loaded yet.
   - The OSPF configuration is one object, so C(replaced) and C(overridden) do the same thing.
 version_added: 1.0.0
@@ -26,7 +26,7 @@ author:
   - Maxime Descloux (@MaximeALE)
   - Mathias Guillemot (@mathias-gt)
 notes:
-  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
   - After a change, the configuration is saved to flash with C(write memory flash-synchro), unless C(ansible_aos_write_memory_flash)
     is set to C(false). Saving needs C(ansible_command_timeout) to be 60 seconds or more.
@@ -51,12 +51,31 @@ options:
         suboptions:
           area_id:
             description:
-              - ID of the area in dotted decimal format, for example V(0.0.0.0).
+              - Area, as in V(0.0.0.0). A number, as in V(0), is accepted too.
             type: str
             required: true
+          type:
+            description:
+              - Type of the area. A new area is V(normal). The backbone area is always V(normal).
+              - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+            type: str
+            choices:
+              - normal
+              - stub
+              - nssa
+          summary:
+            description:
+              - Summary routes sent into the area. The default value is V(enable). V(disable) is only
+                possible in a V(stub) or V(nssa) area.
+              - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+            type: str
+            choices:
+              - enable
+              - disable
           interfaces:
             description:
-              - IP interfaces that belong to the area.
+              - IP interfaces that belong to the area. M(ale.aos8.aos8_ospf_interfaces) manages their
+                other OSPF options.
             type: list
             elements: dict
             suboptions:
@@ -72,6 +91,127 @@ options:
                 choices:
                   - enable
                   - disable
+      bfd:
+        description:
+          - BFD for OSPF. It must also be enabled on the switch and on the interfaces.
+          - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+        type: bool
+      timers:
+        description:
+          - The timers of OSPF.
+          - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+        type: dict
+        suboptions:
+          spf:
+            description:
+              - The timers of the SPF calculation.
+            type: dict
+            suboptions:
+              delay:
+                description:
+                  - Time between a change of the topology and the start of the calculation, in seconds,
+                    from 0 to 65535. The default value is 5.
+                type: int
+              hold:
+                description:
+                  - Time between two calculations, in seconds, from 0 to 65535. The default value is
+                    10.
+                type: int
+      vrfs:
+        description:
+          - OSPF in other VRFs. A VRF that is not in the task does not change, in every state.
+        type: list
+        elements: dict
+        suboptions:
+          vrf:
+            description:
+              - Name of the VRF. With O(state=deleted), giving only this option removes the OSPF configuration
+                of the VRF.
+            type: str
+            required: true
+          admin_state:
+            description:
+              - Administrative state of OSPF on the switch.
+            type: str
+            choices:
+              - enable
+              - disable
+          areas:
+            description:
+              - A list of OSPF areas.
+            type: list
+            elements: dict
+            suboptions:
+              area_id:
+                description:
+                  - Area, as in V(0.0.0.0). A number, as in V(0), is accepted too.
+                type: str
+                required: true
+              type:
+                description:
+                  - Type of the area. A new area is V(normal). The backbone area is always V(normal).
+                  - With O(state=replaced) and O(state=overridden), it does not change when it is left
+                    out.
+                type: str
+                choices:
+                  - normal
+                  - stub
+                  - nssa
+              summary:
+                description:
+                  - Summary routes sent into the area. The default value is V(enable). V(disable) is
+                    only possible in a V(stub) or V(nssa) area.
+                  - With O(state=replaced) and O(state=overridden), it does not change when it is left
+                    out.
+                type: str
+                choices:
+                  - enable
+                  - disable
+              interfaces:
+                description:
+                  - IP interfaces that belong to the area. M(ale.aos8.aos8_ospf_interfaces) manages
+                    their other OSPF options.
+                type: list
+                elements: dict
+                suboptions:
+                  interface:
+                    description:
+                      - Name of the IP interface. The interface must exist.
+                    type: str
+                    required: true
+                  admin_state:
+                    description:
+                      - Administrative state of OSPF on the interface. A new OSPF interface is disabled.
+                    type: str
+                    choices:
+                      - enable
+                      - disable
+          bfd:
+            description:
+              - BFD for OSPF. It must also be enabled on the switch and on the interfaces.
+              - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+            type: bool
+          timers:
+            description:
+              - The timers of OSPF.
+              - With O(state=replaced) and O(state=overridden), it does not change when it is left out.
+            type: dict
+            suboptions:
+              spf:
+                description:
+                  - The timers of the SPF calculation.
+                type: dict
+                suboptions:
+                  delay:
+                    description:
+                      - Time between a change of the topology and the start of the calculation, in seconds,
+                        from 0 to 65535. The default value is 5.
+                    type: int
+                  hold:
+                    description:
+                      - Time between two calculations, in seconds, from 0 to 65535. The default value
+                        is 10.
+                    type: int
   running_config:
     description:
       - Text to convert into structured data. Only used with O(state=parsed).
@@ -84,11 +224,11 @@ options:
         given.
       - C(replaced) makes each given entry match the task exactly. Attributes that are left out go back
         to their default value.
-      - C(overridden) makes the whole resource match the task. Entries found on the switch that are not
-        in the task are removed.
+      - C(overridden) makes the whole resource match the task. Entries found on the switch that are
+        not in the task are removed.
       - C(deleted) removes the given entries. Without O(config), every entry of this resource is removed.
-      - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing is
-        changed.
+      - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing
+        is changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
         to the switch.
       - C(parsed) converts the text given in O(running_config) into structured data, returned as RV(parsed),
@@ -219,6 +359,116 @@ EXAMPLES = r"""
 # Commands sent to the switch
 # ---------------------------
 # no ip ospf area 0.0.0.1
+
+- name: Configure OSPF with its timers, an NSSA area and BFD, and OSPF in a VRF
+  ale.aos8.aos8_ospfv2:
+    config:
+      admin_state: enable
+      bfd: true
+      timers:
+        spf:
+          delay: 1
+          hold: 4
+      areas:
+        - area_id: 0.0.0.0
+        - area_id: 0.0.0.3
+          type: nssa
+          summary: disable
+      vrfs:
+        - vrf: RED
+          admin_state: enable
+          areas:
+            - area_id: '0'
+              interfaces:
+                - interface: red33
+                  admin_state: enable
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip ospf area 0.0.0.0
+# ip ospf area 0.0.0.3
+# ip ospf area 0.0.0.3 type nssa
+# ip ospf area 0.0.0.3 summary disable
+# vrf RED ip ospf area 0.0.0.0
+# vrf RED ip ospf interface "red33"
+# vrf RED ip ospf interface "red33" area 0.0.0.0
+# vrf RED ip ospf interface "red33" admin-state enable
+# ip ospf spf-timer delay 1 hold 4
+# ip ospf bfd-state enable
+# ip ospf admin-state enable
+# vrf RED ip ospf admin-state enable
+
+- name: Change one area and one timer
+  ale.aos8.aos8_ospfv2:
+    config:
+      timers:
+        spf:
+          delay: 2
+      areas:
+        - area_id: 0.0.0.3
+          summary: enable
+      vrfs:
+        - vrf: RED
+          bfd: true
+          timers:
+            spf:
+              delay: 3
+              hold: 6
+          areas:
+            - area_id: 0.0.0.4
+              type: stub
+              summary: disable
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip ospf area 0.0.0.3 summary enable
+# vrf RED ip ospf area 0.0.0.4
+# vrf RED ip ospf area 0.0.0.4 type stub
+# vrf RED ip ospf area 0.0.0.4 summary disable
+# ip ospf spf-timer delay 2
+# vrf RED ip ospf spf-timer delay 3 hold 6
+# vrf RED ip ospf bfd-state enable
+
+- name: Make OSPF in a VRF match the task (the default VRF, the timers and BFD do not change)
+  ale.aos8.aos8_ospfv2:
+    config:
+      vrfs:
+        - vrf: RED
+          admin_state: disable
+          areas:
+            - area_id: 0.0.0.0
+              interfaces:
+                - interface: red33
+                  admin_state: disable
+    state: replaced
+
+- name: Put areas and options back to their default value
+  ale.aos8.aos8_ospfv2:
+    config:
+      bfd: false
+      timers:
+        spf:
+          delay: 5
+          hold: 10
+      areas:
+        - area_id: 0.0.0.3
+          type: normal
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip ospf area 0.0.0.3 type normal
+# ip ospf spf-timer delay 5 hold 10
+# ip ospf bfd-state disable
+
+- name: Remove the OSPF configuration of a VRF
+  ale.aos8.aos8_ospfv2:
+    config:
+      vrfs:
+        - vrf: RED
+    state: deleted
 """
 
 RETURN = r"""
