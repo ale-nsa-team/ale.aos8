@@ -8,9 +8,15 @@ from __future__ import absolute_import, division, print_function
 __metaclass__ = type
 
 
+import re
+
 from copy import deepcopy
 
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common import utils
+
+
+# start of a snapshot line, for the default VRF or another one
+VRF = r'^\s*(?:vrf "?(?P<vrf_name>[^"\s]+)"? )?'
 
 
 class Aos8FactsBase(object):
@@ -33,6 +39,26 @@ class Aos8FactsBase(object):
 
     def parse(self, data):
         raise NotImplementedError
+
+    def task_vrf(self):
+        """The VRF given in the task, None for the default VRF."""
+        config = self._module.params.get("config")
+        config = config if isinstance(config, dict) else {}
+        name = config.get("vrf_name")
+        return None if config.get("default") or name == "default" else name
+
+    @staticmethod
+    def matches(pattern, data):
+        """The named groups of each line that matches. The default VRF is left out."""
+        found = []
+        for line in data.splitlines():
+            match = re.match(VRF + pattern, line)
+            if match:
+                entry = dict((key, value) for key, value in match.groupdict().items() if value)
+                if entry.get("vrf_name") == "default":
+                    del entry["vrf_name"]
+                found.append(entry)
+        return found
 
     def _empty(self):
         return [] if self.argument_spec["config"]["type"] == "list" else {}

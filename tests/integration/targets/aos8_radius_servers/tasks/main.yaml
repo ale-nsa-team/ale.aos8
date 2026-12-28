@@ -265,5 +265,7 @@
         command: '{{ item }}'
       loop:
         - vrf default
+        - no aaa radius-server "rad4"
+        - no vrf vrf-val
       changed_when: false
       failed_when: false

@@ -144,6 +144,7 @@ class TestAos8ResourceModule(TestAos8Module):
 
         base = "ansible_collections.ansible.netcommon.plugins.module_utils.network.common."
         self.connection = MagicMock()
+        self.connection.get.side_effect = self._device_data
         self._patches = [
             patch(base + "cfg.base.get_resource_connection", return_value=self.connection),
             patch(base + "facts.facts.get_resource_connection", return_value=self.connection),

@@ -17,7 +17,7 @@ Synopsis
 - This module manages the BGP autonomous system number, global state and neighbors of the default VRF on Alcatel-Lucent Enterprise OmniSwitch devices running AOS 8.
 - The module loads the BGP software (``ip load bgp``) when it is not loaded yet.
 - The BGP configuration is one object, so ``replaced`` and ``overridden`` do the same thing.
-- The autonomous system number cannot be removed. ``deleted`` disables BGP and removes the neighbors.
+- Without ``config``, ``deleted`` disables BGP and removes the neighbors. It keeps the autonomous system number. ``ale.aos8.aos8_bgp_global`` puts it back to its default value.
 
 Parameters
 ----------
@@ -70,7 +70,7 @@ Parameters
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - After a change, the configuration is saved to flash with ``write memory flash-synchro``, unless ``ansible_aos_write_memory_flash`` is set to ``false``. Saving needs ``ansible_command_timeout`` to be 60 seconds or more.
 

@@ -89,6 +89,20 @@ class TestAos8BgpModule(TestAos8ResourceModule):
             commands=["ip bgp admin-state disable", "no ip bgp neighbor 10.10.10.2"],
         )
 
+    def test_deleted_all_again(self):
+        self._data = "! BGP:\nip load bgp\nip bgp autonomous-system 65001\n"
+        self.run_module(state="deleted", commands=[])
+
+    def test_config_without_values(self):
+        self.run_module(config=dict(neighbor=[]), commands=[])
+
+    def test_default_and_dotted_as_numbers(self):
+        self._data = "ip load bgp\nip bgp autonomous-system 65546\nip bgp neighbor 10.0.0.1\n"
+        neighbor = dict(neighbor_address="10.0.0.1", remote_as="1")
+        self.run_module(config=dict(as_number="1.10", neighbor=[neighbor]), commands=[])
+        self._data = "ip load bgp\n"
+        self.run_module(config=dict(as_number="1"), commands=[])
+
     def test_deleted_one_neighbor(self):
         self.run_module(
             changed=True,

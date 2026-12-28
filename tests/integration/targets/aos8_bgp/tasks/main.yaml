@@ -8,6 +8,7 @@
     - ip bgp admin-state disable
     - no ip bgp neighbor 10.10.10.254
     - no ip bgp neighbor 10.10.10.253
+    - ip bgp autonomous-system 1
   changed_when: false
   failed_when: false
 - name: Run the test cases and always restore the switch
@@ -201,11 +202,25 @@
           - result is not changed
           - result.commands == []
         fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check that only the autonomous system number is left
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip bgp autonomous-system')
+          - cli.stdout is not search('neighbor')
+        fail_msg: '{{ cli.stdout }}'
   always:
     - name: Restore the switch
       ansible.netcommon.cli_command:
         command: '{{ item }}'
       loop:
         - vrf default
+        - ip bgp admin-state disable
+        - no ip bgp neighbor 10.10.10.254
+        - no ip bgp neighbor 10.10.10.253
+        - ip bgp autonomous-system 1
       changed_when: false
       failed_when: false
