@@ -1,0 +1,443 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no vrf RED
+    - no vrf BLUE
+    - no vrf GREEN
+    - no vrf PINK
+    - no vrf GREY
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create two VRF instances
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+          - vrf_name: BLUE
+            profile: low
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf create RED profile max', 'vrf default', 'vrf create BLUE profile low', 'vrf default']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create RED profile max'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create two VRF instances (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+          - vrf_name: BLUE
+            profile: low
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a VRF without VRRP
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: GREEN
+            create: true
+            profile: max
+            no_autoload_vrrp: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf create GREEN profile max no-autoload-vrrp', 'vrf default']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create GREEN profile max no-autoload-vrrp'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create a VRF without VRRP (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: GREEN
+            create: true
+            profile: max
+            no_autoload_vrrp: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing VRF and a new one in the same list
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+            profile: max
+          - vrf_name: PINK
+            profile: max
+          - vrf_name: BLUE
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf create PINK profile max', 'vrf default']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create PINK profile max'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing VRF and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+            profile: max
+          - vrf_name: PINK
+            profile: max
+          - vrf_name: BLUE
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a VRF in check mode
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: GREY
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf create GREY profile max', 'vrf default']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf create GREY')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Check that a VRF exists, without creating it
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+            create: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Check a VRF that does not exist
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: GREY
+            create: false
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('VRF GREY does not exist')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf create GREY')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Ask for another profile on an existing VRF
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: BLUE
+            profile: max
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('AOS cannot change')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a name with a space
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: A B
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('must not be empty or contain spaces')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the default VRF, which always exists
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: default
+            default: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the default VRF, which the switch does not allow
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: default
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create RED profile max'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Replace a VRF
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+            profile: max
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the VRF instances from the switch
+      ale.aos8.aos8_vrf:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''vrf_name'': ''RED'', ''create'': True, ''profile'': ''max'', ''no_autoload_vrrp'': False, ''default'': False} in result.gathered'
+          - '{''vrf_name'': ''BLUE'', ''create'': True, ''profile'': ''low'', ''no_autoload_vrrp'': False, ''default'': False} in result.gathered'
+          - '{''vrf_name'': ''GREEN'', ''create'': True, ''profile'': ''max'', ''no_autoload_vrrp'': True, ''default'': False} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only RED and BLUE (every other VRF except the default one is removed)
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+          - vrf_name: BLUE
+            profile: low
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no vrf GREEN'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create RED profile max'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrf create GREEN')
+          - cli.stdout is not search('vrf create PINK')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only RED and BLUE (every other VRF except the default one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+          - vrf_name: BLUE
+            profile: low
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands for a VRF without connecting to the switch
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: BLACK
+            profile: low
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf create BLACK profile low', 'vrf default']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_vrf:
+        running_config: |
+          vrf create RED profile max
+          vrf create GREEN profile max no-autoload-vrrp
+          vrf default
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''vrf_name'': ''RED'', ''create'': True, ''profile'': ''max'', ''no_autoload_vrrp'': False, ''default'': False}, {''vrf_name'': ''GREEN'', ''create'': True, ''profile'':
+            ''max'', ''no_autoload_vrrp'': True, ''default'': False}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vlan 30 admin-state enable
+      ansible.netcommon.cli_command:
+        command: vlan 30 admin-state enable
+      changed_when: false
+    - name: Prepare the case - vrf RED ip interface "vrf_test" address 10.30.0.1 mask 255.255.255.0 vlan 30
+      ansible.netcommon.cli_command:
+        command: vrf RED ip interface "vrf_test" address 10.30.0.1 mask 255.255.255.0 vlan 30
+      changed_when: false
+    - name: Remove a VRF and everything configured in it
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no vrf RED']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf create BLUE profile low'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrf create RED')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a VRF and everything configured in it (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        config:
+          - vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every VRF except the default one
+      ale.aos8.aos8_vrf:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no vrf BLUE'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf create')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every VRF except the default one (run again: nothing changes)'
+      ale.aos8.aos8_vrf:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no vrf RED
+        - no vrf BLUE
+        - no vrf GREEN
+        - no vrf PINK
+        - no vrf GREY
+        - no vlan 30
+      changed_when: false
+      failed_when: false

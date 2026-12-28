@@ -1,0 +1,7 @@
+! BGP:
+ip load bgp
+
+! VRF:
+vrf create RED
+! BGP:
+vrf RED ip load bgp

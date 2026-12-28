@@ -1,0 +1,7 @@
+! Chassis:
+system name "leaf1"
+system contact "Alcatel-Lucent Enterprise, https://www.al-enterprise.com"
+vrf create RED profile max
+vrf create BLUE profile low
+vrf create GREEN profile max no-autoload-vrrp
+vrf default
