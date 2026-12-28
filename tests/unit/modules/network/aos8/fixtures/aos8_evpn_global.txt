@@ -1,0 +1,4 @@
+! SVCMGR:
+service access port 1/1/21 vlan-xlation enable
+service bgp-evpn node-type spine
+service bgp-evpn site-id 1.1 pod-id 1

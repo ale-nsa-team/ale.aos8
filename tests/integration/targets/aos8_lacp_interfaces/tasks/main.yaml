@@ -1,0 +1,412 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no linkagg lacp port 1/1/5
+    - no linkagg lacp port 1/1/6
+    - no linkagg lacp port 1/1/7
+    - no linkagg lacp port 1/1/8
+    - no linkagg lacp port 1/1/9
+    - no linkagg lacp port 1/1/10
+    - no linkagg static port 1/1/5
+    - no linkagg static port 1/1/6
+    - no linkagg static port 1/1/7
+    - no linkagg static port 1/1/8
+    - no linkagg static port 1/1/9
+    - no linkagg static port 1/1/10
+    - no linkagg lacp agg 40
+    - no linkagg lacp agg 41
+    - no linkagg lacp agg 42
+    - no linkagg lacp agg 43
+    - no linkagg lacp agg 44
+    - no linkagg lacp agg 45
+    - no linkagg static agg 40
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no linkagg static agg 43
+    - no linkagg static agg 44
+    - no linkagg static agg 45
+    - linkagg lacp agg 40 size 8 actor admin-key 40
+    - linkagg lacp port 1/1/5 actor admin-key 40
+    - linkagg lacp port 1/1/6 actor admin-key 40
+    - linkagg lacp port 1/1/7 actor admin-key 40
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the LACP options of ports
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/5
+            port_priority: 50
+          - name: 1/1/6
+            rate: normal
+            system:
+              priority: 65
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/5 actor port-priority 50', 'linkagg lacp port 1/1/6 actor system-priority 65', 'no linkagg lacp port 1/1/6 actor admin-state timeout']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/5 actor port-priority 50'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/6 actor system-priority 65'' in cli.stdout_lines | map(''trim'')'
+          - '''no linkagg lacp port 1/1/6 actor admin-state timeout'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/5 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the LACP options of ports (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/5
+            port_priority: 50
+          - name: 1/1/6
+            rate: normal
+            system:
+              priority: 65
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Describe a partner that does not use LACP (the port is put in LACP again)
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/7
+            port_priority: 100
+            mode: passive
+            rate: normal
+            system:
+              priority: 65
+              address: 00:20:da:81:d5:b0
+            partner:
+              system_address: 00:20:da:81:d5:b1
+              system_priority: 66
+              key: 7
+              port: 9
+              port_priority: 101
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/7', 'linkagg lacp port 1/1/7 actor admin-key 40', 'linkagg lacp port 1/1/7 actor system-id 00:20:da:81:d5:b0', 'linkagg lacp port 1/1/7 actor system-priority
+            65', 'linkagg lacp port 1/1/7 actor port-priority 100', 'linkagg lacp port 1/1/7 partner admin-system-id 00:20:da:81:d5:b1', 'linkagg lacp port 1/1/7 partner admin-key 7', 'linkagg lacp port
+            1/1/7 partner admin-system-priority 66', 'linkagg lacp port 1/1/7 partner admin-port 9', 'linkagg lacp port 1/1/7 partner admin-port-priority 101', 'no linkagg lacp port 1/1/7 actor admin-state
+            active timeout']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-key 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-port 9'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor port-priority 100'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Describe a partner that does not use LACP (the port is put in LACP again) (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/7
+            port_priority: 100
+            mode: passive
+            rate: normal
+            system:
+              priority: 65
+              address: 00:20:da:81:d5:b0
+            partner:
+              system_address: 00:20:da:81:d5:b1
+              system_priority: 66
+              key: 7
+              port: 9
+              port_priority: 101
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the rate in check mode
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/5
+            rate: normal
+            mode: active
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/5 actor admin-state timeout']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/5 actor admin-state')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a port that is not in LACP
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/9
+            rate: fast
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('port 1/1/9 is not in LACP')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/9')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the LACP options from the switch
+      ale.aos8.aos8_lacp_interfaces:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''name'': ''1/1/7'', ''port_priority'': 100, ''mode'': ''passive'', ''rate'': ''normal'', ''system'': {''priority'': 65, ''address'': ''00:20:da:81:d5:b0''}, ''partner'': {''system_address'':
+            ''00:20:da:81:d5:b1'', ''system_priority'': 66, ''key'': 7, ''port'': 9, ''port_priority'': 101}} in result.gathered'
+          - '{''name'': ''1/1/5'', ''port_priority'': 50, ''mode'': ''active'', ''rate'': ''fast''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a port match the task exactly (the options left out go back to their default value)
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+            port_priority: 60
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp port 1/1/6 actor system-priority'' in result.commands'
+          - '''linkagg lacp port 1/1/6 actor port-priority 60'' in result.commands'
+          - '''linkagg lacp port 1/1/6 actor admin-state active timeout aggregate'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/6 actor port-priority 60'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/6 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/6 actor (system-priority|admin-state)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a port match the task exactly (the options left out go back to their default value) (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+            port_priority: 60
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep the options of one port only
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+            port_priority: 60
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp port 1/1/5 actor port-priority'' in result.commands'
+          - '''no linkagg lacp port 1/1/7'' in result.commands'
+          - '''linkagg lacp port 1/1/7 actor admin-key 40'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/6 actor port-priority 60'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/5 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('partner')
+          - cli.stdout is not search('1/1/5 actor port-priority')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the options of one port only (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+            port_priority: 60
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/1
+            mode: passive
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['no linkagg lacp port 1/1/1 actor admin-state active']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_lacp_interfaces:
+        running_config: "linkagg lacp port 1/1/1 actor admin-key 5\nlinkagg lacp port 1/1/1 actor port-priority 9\nno linkagg lacp port 1/1/1 actor admin-state active \n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''name'': ''1/1/1'', ''port_priority'': 9, ''mode'': ''passive'', ''rate'': ''fast''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the options of a port back to their default value
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/6 actor port-priority']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/6 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('port-priority')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the options of a port back to their default value (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        config:
+          - name: 1/1/6
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - linkagg lacp port 1/1/5 actor port-priority 9
+      ansible.netcommon.cli_command:
+        command: linkagg lacp port 1/1/5 actor port-priority 9
+      changed_when: false
+    - name: Put the options of every port back to their default value
+      ale.aos8.aos8_lacp_interfaces:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/5 actor port-priority']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/5 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('port-priority')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the options of every port back to their default value (run again: nothing changes)'
+      ale.aos8.aos8_lacp_interfaces:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no linkagg lacp port 1/1/5
+        - no linkagg lacp port 1/1/6
+        - no linkagg lacp port 1/1/7
+        - no linkagg lacp port 1/1/8
+        - no linkagg lacp port 1/1/9
+        - no linkagg lacp port 1/1/10
+        - no linkagg static port 1/1/5
+        - no linkagg static port 1/1/6
+        - no linkagg static port 1/1/7
+        - no linkagg static port 1/1/8
+        - no linkagg static port 1/1/9
+        - no linkagg static port 1/1/10
+        - no linkagg lacp agg 40
+        - no linkagg lacp agg 41
+        - no linkagg lacp agg 42
+        - no linkagg lacp agg 43
+        - no linkagg lacp agg 44
+        - no linkagg lacp agg 45
+        - no linkagg static agg 40
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no linkagg static agg 43
+        - no linkagg static agg 44
+        - no linkagg static agg 45
+      changed_when: false
+      failed_when: false

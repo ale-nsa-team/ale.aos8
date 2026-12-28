@@ -1,0 +1,19 @@
+! OSPF:
+ip load ospf
+ip ospf area 0.0.0.0
+ip ospf interface "t20"
+ip ospf interface "t20" area 0.0.0.0
+ip ospf interface "t20" type point-to-multipoint
+ip ospf interface "t20" hello-interval 5
+ip ospf interface "t20" bfd-state enable
+ip ospf interface "t20" admin-state enable 
+ip ospf interface "to spine"
+ip ospf spf-timer delay 3 
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip load ospf
+vrf RED ip ospf interface "r20"
+vrf RED ip ospf interface "r20" area 0.0.0.0
+vrf RED ip ospf interface "r20" cost 4
