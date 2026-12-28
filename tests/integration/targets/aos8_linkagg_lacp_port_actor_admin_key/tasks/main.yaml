@@ -1,0 +1,627 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no linkagg lacp port 1/1/5
+    - no linkagg lacp port 1/1/6
+    - no linkagg lacp port 1/1/7
+    - no linkagg lacp port 1/1/8
+    - no linkagg lacp port 1/1/9
+    - no linkagg lacp port 1/1/10
+    - no linkagg static port 1/1/5
+    - no linkagg static port 1/1/6
+    - no linkagg static port 1/1/7
+    - no linkagg static port 1/1/8
+    - no linkagg static port 1/1/9
+    - no linkagg static port 1/1/10
+    - no linkagg lacp agg 40
+    - no linkagg lacp agg 41
+    - no linkagg lacp agg 42
+    - no linkagg lacp agg 43
+    - no linkagg lacp agg 44
+    - no linkagg lacp agg 45
+    - no linkagg static agg 40
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no linkagg static agg 43
+    - no linkagg static agg 44
+    - no linkagg static agg 45
+    - linkagg lacp agg 40 size 2 actor admin-key 40
+    - linkagg lacp agg 41 size 4 actor admin-key 41
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Put ports in LACP link aggregates
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            port_range_end: '6'
+            actor_admin_key: 40
+          - port: 1/1/7
+            actor_admin_key: 41
+            actor_admin_state:
+              - active
+              - aggregate
+            actor_system_id: 00:20:da:81:d5:b0
+            actor_system_priority: 65
+            actor_port_priority: 100
+            partner_admin_system_id: 00:20:da:81:d5:b1
+            partner_admin_key: 7
+            partner_admin_system_priority: 66
+            partner_admin_state:
+              - active
+              - aggregate
+            partner_admin_port: 7
+            partner_admin_port_priority: 101
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/5 actor admin-key 40', 'linkagg lacp port 1/1/6 actor admin-key 40', 'linkagg lacp port 1/1/7 actor admin-key 41', 'linkagg lacp port 1/1/7 actor system-id
+            00:20:da:81:d5:b0', 'linkagg lacp port 1/1/7 actor system-priority 65', 'linkagg lacp port 1/1/7 actor port-priority 100', 'linkagg lacp port 1/1/7 partner admin-system-id 00:20:da:81:d5:b1',
+            'linkagg lacp port 1/1/7 partner admin-key 7', 'linkagg lacp port 1/1/7 partner admin-system-priority 66', 'linkagg lacp port 1/1/7 partner admin-port 7', 'linkagg lacp port 1/1/7 partner admin-port-priority
+            101', 'no linkagg lacp port 1/1/7 actor admin-state timeout', 'linkagg lacp port 1/1/7 partner admin-state active aggregate']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/5 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/6 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor system-id 00:20:da:81:d5:b0'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor system-priority 65'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor port-priority 100'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-system-id 00:20:da:81:d5:b1'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-key 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-system-priority 66'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-port 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-port-priority 101'' in cli.stdout_lines | map(''trim'')'
+          - '''no linkagg lacp port 1/1/7 actor admin-state timeout'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-state active'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put ports in LACP link aggregates (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            port_range_end: '6'
+            actor_admin_key: 40
+          - port: 1/1/7
+            actor_admin_key: 41
+            actor_admin_state:
+              - active
+              - aggregate
+            actor_system_id: 00:20:da:81:d5:b0
+            actor_system_priority: 65
+            actor_port_priority: 100
+            partner_admin_system_id: 00:20:da:81:d5:b1
+            partner_admin_key: 7
+            partner_admin_system_priority: 66
+            partner_admin_state:
+              - active
+              - aggregate
+            partner_admin_port: 7
+            partner_admin_port_priority: 101
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing port and a new one in the same list
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            actor_admin_key: 40
+          - port: 1/1/8
+            actor_admin_key: 41
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/8 actor admin-key 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/8 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing port and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            actor_admin_key: 40
+          - port: 1/1/8
+            actor_admin_key: 41
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the administrative key of a port (the port is added again)
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_key: 40
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/7', 'linkagg lacp port 1/1/7 actor admin-key 40', 'linkagg lacp port 1/1/7 actor system-id 00:20:da:81:d5:b0', 'linkagg lacp port 1/1/7 actor system-priority
+            65', 'linkagg lacp port 1/1/7 actor port-priority 100', 'linkagg lacp port 1/1/7 partner admin-system-id 00:20:da:81:d5:b1', 'linkagg lacp port 1/1/7 partner admin-key 7', 'linkagg lacp port
+            1/1/7 partner admin-system-priority 66', 'linkagg lacp port 1/1/7 partner admin-port 7', 'linkagg lacp port 1/1/7 partner admin-port-priority 101', 'no linkagg lacp port 1/1/7 actor admin-state
+            timeout', 'linkagg lacp port 1/1/7 partner admin-state active aggregate']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor system-id 00:20:da:81:d5:b0'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor system-priority 65'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor port-priority 100'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-system-id 00:20:da:81:d5:b1'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-key 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-system-priority 66'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-port 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-port-priority 101'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-state active'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the administrative key of a port (the port is added again) (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_key: 40
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change states and priorities of a port
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_state:
+              - none
+            actor_port_priority: 7
+            partner_admin_state:
+              - timeout
+              - synchronize
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/7 actor port-priority 7', 'linkagg lacp port 1/1/7 actor admin-state active timeout aggregate', 'linkagg lacp port 1/1/7 partner admin-state timeout
+            aggregate synchronize']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor port-priority 7'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-state timeout'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-state synchronize'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/7 actor admin-state')
+          - cli.stdout is not search('1/1/7 partner admin-state active')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change states and priorities of a port (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_state:
+              - none
+            actor_port_priority: 7
+            partner_admin_state:
+              - timeout
+              - synchronize
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave two default states out
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/8
+            actor_admin_state:
+              - aggregate
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/8 actor admin-state active timeout']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('(?m)no linkagg lacp port 1/1/8 actor admin-state (active timeout|active\\s*$)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Leave two default states out (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/8
+            actor_admin_state:
+              - aggregate
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give states that the switch sets itself
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/8
+            actor_admin_state:
+              - active
+              - timeout
+              - aggregate
+              - synchronize
+              - collect
+              - distribute
+              - default
+              - expire
+            partner_admin_state:
+              - aggregate
+              - collect
+              - distribute
+              - default
+              - expire
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/8 actor admin-state active timeout aggregate']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Give states that the switch sets itself (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/8
+            actor_admin_state:
+              - active
+              - timeout
+              - aggregate
+              - synchronize
+              - collect
+              - distribute
+              - default
+              - expire
+            partner_admin_state:
+              - aggregate
+              - collect
+              - distribute
+              - default
+              - expire
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put a port in LACP in check mode
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/9
+            actor_admin_key: 41
+            partner_admin_state:
+              - none
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp port 1/1/9 actor admin-key 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/9')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a port without a key
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/9
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('port 1/1/9 needs actor_admin_key')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a key that is not valid
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/9
+            actor_admin_key: 70000
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/9')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the LACP ports from the switch
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''port'': ''1/1/5'', ''actor_admin_key'': 40} in result.gathered'
+          - (result.gathered | selectattr('port', 'equalto', '1/1/7') | first).partner_admin_key == 7
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a port match the task exactly
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_key: 40
+            partner_admin_key: 7
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp port 1/1/7 actor system-id'' in result.commands'
+          - '''no linkagg lacp port 1/1/7 partner admin-port'' in result.commands'
+          - '''linkagg lacp port 1/1/7 partner admin-state aggregate'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 partner admin-key 7'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/7 actor system')
+          - cli.stdout is not search('1/1/7 partner admin-port')
+          - cli.stdout is not search('1/1/7 partner admin-s')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a port match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/7
+            actor_admin_key: 40
+            partner_admin_key: 7
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one LACP port (every other one is removed)
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            actor_admin_key: 40
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp port 1/1/6'' in result.commands'
+          - '''no linkagg lacp port 1/1/7'' in result.commands'
+          - '''no linkagg lacp port 1/1/8'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/5 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('port 1/1/6')
+          - cli.stdout is not search('port 1/1/7')
+          - cli.stdout is not search('port 1/1/8')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one LACP port (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+            actor_admin_key: 40
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/1
+            actor_admin_key: 5
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['linkagg lacp port 1/1/1 actor admin-key 5']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        running_config: "linkagg lacp port 1/1/1 actor admin-key 5\nno linkagg lacp port 1/1/1 actor admin-state active \nlinkagg lacp port 1/1/2 actor admin-key 6\n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''port'': ''1/1/1'', ''actor_admin_key'': 5, ''actor_admin_state'': [''timeout'', ''aggregate'']}, {''port'': ''1/1/2'', ''actor_admin_key'': 6}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a port from LACP
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/5']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor admin-key 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('port 1/1/5')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a port from LACP (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        config:
+          - port: 1/1/5
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - linkagg lacp port 1/1/9 actor admin-key 41
+      ansible.netcommon.cli_command:
+        command: linkagg lacp port 1/1/9 actor admin-key 41
+      changed_when: false
+    - name: Remove every port from LACP
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('lacp port')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every port from LACP (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_port_actor_admin_key:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no linkagg lacp port 1/1/5
+        - no linkagg lacp port 1/1/6
+        - no linkagg lacp port 1/1/7
+        - no linkagg lacp port 1/1/8
+        - no linkagg lacp port 1/1/9
+        - no linkagg lacp port 1/1/10
+        - no linkagg static port 1/1/5
+        - no linkagg static port 1/1/6
+        - no linkagg static port 1/1/7
+        - no linkagg static port 1/1/8
+        - no linkagg static port 1/1/9
+        - no linkagg static port 1/1/10
+        - no linkagg lacp agg 40
+        - no linkagg lacp agg 41
+        - no linkagg lacp agg 42
+        - no linkagg lacp agg 43
+        - no linkagg lacp agg 44
+        - no linkagg lacp agg 45
+        - no linkagg static agg 40
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no linkagg static agg 43
+        - no linkagg static agg 44
+        - no linkagg static agg 45
+      changed_when: false
+      failed_when: false

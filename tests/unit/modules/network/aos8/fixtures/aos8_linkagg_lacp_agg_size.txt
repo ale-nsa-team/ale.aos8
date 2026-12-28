@@ -1,0 +1,25 @@
+! Link Aggregate:
+linkagg static agg 10 size 4 admin-state enable 
+linkagg static agg 10 name "LAG A"
+linkagg static agg 12 size 4 hash destination-mac admin-state disable 
+linkagg static port 1/1/5 agg 10
+linkagg static port 1/1/6 agg 12
+linkagg lacp agg 2 size 2 hash source-ip admin-state disable 
+linkagg lacp agg 2 name "Up link"
+linkagg lacp agg 2 actor system-priority 100
+linkagg lacp agg 2 actor system-id 00:20:da:81:d5:b0
+linkagg lacp agg 2 actor admin-key 101
+linkagg lacp agg 2 partner system-id 00:20:da:4c:81:20
+linkagg lacp agg 2 partner system-priority 55
+linkagg lacp agg 2 partner admin-key 3
+linkagg lacp agg 3 size 2 admin-state enable 
+linkagg lacp agg 3 actor admin-key 34
+linkagg lacp agg 4 size 2 admin-state enable 
+linkagg lacp port 1/1/7 actor admin-key 100
+linkagg lacp port 1/1/7 actor system-priority 65
+linkagg lacp port 1/1/7 actor system-id 00:20:da:06:ba:d3
+linkagg lacp port 1/1/7 partner admin-key 7
+linkagg lacp port 1/1/7 partner admin-port 7
+linkagg lacp port 1/1/7 partner admin-state active 
+no linkagg lacp port 1/1/7 actor admin-state active 
+linkagg lacp port 1/1/8 actor admin-key 34
