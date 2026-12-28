@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -23,15 +22,38 @@ class L3_interfacesArgs(object):  # pylint: disable=R0903
                 "name": {"type": "str", "required": True},
                 "address": {"type": "str"},
                 "mask": {"type": "str"},
-                "type": {"type": "str", "choices": ["vlan"]},
+                "type": {"type": "str", "choices": ["vlan", "service", "rtr-port"]},
                 "port_id": {"type": "str"},
                 "vrf": {"type": "str"},
+                "rtr_port": {
+                    "type": "dict",
+                    "options": {
+                        "port": {"type": "str"},
+                        "linkagg": {"type": "int"},
+                        "tag_mode": {
+                            "type": "str",
+                            "choices": ["untagged", "tagged"],
+                            "default": "untagged",
+                        },
+                    },
+                },
+                "anycast_gateway_address": {"type": "str"},
+                "local_proxy_arp": {"type": "bool"},
+                "admin_state": {"type": "str", "choices": ["enable", "disable"]},
             },
         },
         "running_config": {"type": "str"},
         "state": {
             "type": "str",
-            "choices": ["merged", "replaced", "overridden", "deleted", "gathered", "rendered", "parsed"],
+            "choices": [
+                "merged",
+                "replaced",
+                "overridden",
+                "deleted",
+                "gathered",
+                "rendered",
+                "parsed",
+            ],
             "default": "merged",
         },
     }

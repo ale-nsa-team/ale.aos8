@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -28,7 +27,7 @@ class L3_interfacesFacts(Aos8FactsBase):
 
     LINE = re.compile(
         r'^(?:vrf\s+(?P<vrf>\S+)\s+)?ip\s+interface\s+"(?P<name>[^"]+)"\s+address\s+(?P<address>[\d.]+)'
-        r"(?:\s+mask\s+(?P<mask>[\d.]+))?(?:\s+vlan\s+(?P<vlan>\d+))?",
+        r"(?:\s+mask\s+(?P<mask>[\d.]+))?(?P<options>.*)$",
     )
 
     def parse(self, data):
@@ -42,8 +41,25 @@ class L3_interfacesFacts(Aos8FactsBase):
                 obj["vrf"] = match.group("vrf")
             if match.group("mask"):
                 obj["mask"] = match.group("mask")
-            if match.group("vlan"):
-                obj["type"] = "vlan"
-                obj["port_id"] = match.group("vlan")
+            self._options(match.group("options"), obj)
             objs.append(obj)
         return objs
+
+    @staticmethod
+    def _options(text, obj):
+        """What the interface is bound to, and the options that differ from the default values."""
+        for kind in ("vlan", "service"):
+            match = re.search(r" %s (\d+)" % kind, text)
+            if match:
+                obj.update(type=kind, port_id=match.group(1))
+        match = re.search(r" rtr-port (port|linkagg) (\S+) (tagged|untagged)", text)
+        if match:
+            kind, name, mode = match.groups()
+            obj.update(type="rtr-port", rtr_port={kind: name, "tag_mode": mode})
+        match = re.search(r" anycast-gateway-address (\S+)", text)
+        if match:
+            obj["anycast_gateway_address"] = match.group(1)
+        if " admin-state disable" in text:
+            obj["admin_state"] = "disable"
+        if re.search(r" local-proxy-arp(?= |$)", text) and " no local-proxy-arp" not in text:
+            obj["local_proxy_arp"] = True
