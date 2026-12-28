@@ -26,12 +26,37 @@ FIXTURES = {
     'show configuration snapshot | grep "aaa authentication"': "aos8_switch_security.txt",
     "show configuration snapshot ip-routing": "aos8_static_routes.txt",
     "show configuration snapshot ospf": "aos8_ospfv2.txt",
-    "show configuration snapshot bgp": "aos8_bgp.txt",
+    "show configuration snapshot bgp": "aos8_ip_bgp_neighbor.txt",
     "show configuration snapshot ntp": "aos8_ntp.txt",
+    "show configuration snapshot chassis": "aos8_vrf.txt",
+    "show configuration snapshot ip": "aos8_ip_interface.txt aos8_ip_anycast_gateway_mac.txt",
+    "show configuration snapshot vlan": "aos8_vlan_members_tagged.txt",
+    "show configuration snapshot bfd": "aos8_ip_bfd_transmit.txt",
+    "show configuration snapshot linkagg": "aos8_linkagg_static_agg_size.txt",
+    "show configuration snapshot ipmr": "aos8_ip_pim_interface.txt",
+    "show configuration snapshot svcmgr": "aos8_service_vxlan.txt",
 }
 RESOURCES = sorted(
     ["bgp", "hostname", "l2_interfaces", "l3_interfaces", "ntp", "ospfv2", "radius_servers"]
-    + ["static_routes", "switch_security", "trap_managers", "vlans"],
+    + ["static_routes", "switch_security", "trap_managers", "vlans"]
+    + ["bfd_global", "bfd_interfaces", "bgp_address_family", "bgp_global"]
+    + ["evpn_global", "ip_anycast_gateway_mac", "ip_bfd_admin_state", "ip_bfd_echo_interval"]
+    + ["ip_bfd_interface", "ip_bfd_interface_admin_state", "ip_bfd_receive", "ip_bfd_transmit"]
+    + ["ip_bgp_address_family_evpn", "ip_bgp_admin_state", "ip_bgp_autonomous_system", "ip_bgp_bfd_state"]
+    + ["ip_bgp_client_to_client_reflection", "ip_bgp_cluster_id", "ip_bgp_evpn_fabric_autonomous_system", "ip_bgp_neighbor"]
+    + ["ip_bgp_neighbor_activate_evpn", "ip_bgp_neighbor_admin_state", "ip_bgp_neighbor_bfd_state", "ip_bgp_neighbor_ebgp_multihop"]
+    + ["ip_bgp_neighbor_evpn_nbr_type_fabric", "ip_bgp_neighbor_remote_as", "ip_bgp_neighbor_route_reflector_client", "ip_bgp_neighbor_ttl_security"]
+    + ["ip_bgp_neighbor_update_source", "ip_export", "ip_import", "ip_interface"]
+    + ["ip_interface_anycast_gateway_address", "ip_interface_rtr_port", "ip_load_bgp", "ip_load_ospf"]
+    + ["ip_ospf_admin_state", "ip_ospf_area", "ip_ospf_bfd_state", "ip_ospf_interface"]
+    + ["ip_ospf_interface_admin_state", "ip_ospf_interface_area", "ip_ospf_interface_bfd_state", "ip_ospf_interface_type"]
+    + ["ip_ospf_spf_timer", "ip_pim_interface", "ip_router_router_id", "ip_static_route"]
+    + ["lacp_interfaces", "lag_interfaces", "linkagg_lacp_agg_actor_admin_key", "linkagg_lacp_agg_actor_system_id"]
+    + ["linkagg_lacp_agg_size", "linkagg_lacp_port_actor_admin_key", "linkagg_lacp_port_actor_system_id", "linkagg_static_agg_size"]
+    + ["linkagg_static_port_agg", "ospf_interfaces", "service_access", "service_bgp_evpn"]
+    + ["service_bgp_evpn_node_type", "service_bgp_evpn_route_target", "service_bgp_evpn_site_id_pod_id", "service_igmp_mld_proxy"]
+    + ["service_redist_source_vrf", "service_sap", "service_vpls", "service_vxlan"]
+    + ["vlan_members_tagged", "vrf", "vrf_address_family"],
 )
 
 
@@ -41,7 +66,9 @@ class TestAos8FactsModule(TestAos8Module):
     def setUp(self):
         super(TestAos8FactsModule, self).setUp()
         self.connection = MagicMock()
-        self.connection.get.side_effect = lambda command: load_fixture(FIXTURES[command])
+        self.connection.get.side_effect = lambda command: "\n".join(
+            load_fixture(name) for name in FIXTURES[command].split()
+        )
         self._patches = [
             patch(
                 "ansible_collections.ansible.netcommon.plugins.module_utils.network.common."
