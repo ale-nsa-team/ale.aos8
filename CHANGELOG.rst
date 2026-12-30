@@ -11,10 +11,11 @@ Release Summary
 ---------------
 
 This release adds the modules for an EVPN-VXLAN fabric: VRFs, IP interfaces,
-OSPF, BFD, BGP, link aggregates, services and anycast gateways. They are
+OSPF, BFD, BGP, link aggregates, services and anycast gateways. It also adds the
+modules for route maps, ports, LLDP, the switch log and IGMP snooping. They are
 validated against AOS 8.11.162.R01 and AOS 8.11.69.R02.
 
-The 9 main modules group the options of one protocol, as the resource modules of
+The 15 main modules group the options of one protocol, as the resource modules of
 the other network collections do. 65 more modules configure one setting or
 feature each, or read information from the switch. The modules that configure
 the switch have the states, check mode and ``--diff`` of the resource modules of
@@ -26,8 +27,9 @@ Major Changes
 - Added the main modules ``aos8_bgp_global``, ``aos8_bgp_address_family``,
   ``aos8_ospf_interfaces``, ``aos8_bfd_global``, ``aos8_bfd_interfaces``,
   ``aos8_lag_interfaces``, ``aos8_lacp_interfaces``,
-  ``aos8_vrf_address_family`` and ``aos8_evpn_global``. Use them for new
-  playbooks.
+  ``aos8_vrf_address_family``, ``aos8_evpn_global``, ``aos8_prefix_lists``,
+  ``aos8_route_maps``, ``aos8_interfaces``, ``aos8_lldp_global``,
+  ``aos8_logging_global`` and ``aos8_igmp_snooping``. Use them for new playbooks.
 - Added 65 modules for one setting or feature each, such as
   ``aos8_ip_bgp_neighbor_remote_as``.
 
@@ -41,9 +43,12 @@ Minor Changes
   ``rtr_port``, ``anycast_gateway_address``, ``local_proxy_arp`` and
   ``admin_state`` options. The facts now say which service or port an interface
   is bound to.
-- aos8_ospfv2 - added the ``type`` and ``summary`` options of an area, and the
-  ``bfd``, ``timers`` and ``vrfs`` options. ``deleted`` without ``config`` also
-  puts BFD and the timers of the default VRF back to their default value.
+- aos8_ospfv2 - added the ``type``, ``summary`` and ``default_metric`` options of
+  an area, and the ``router_id``, ``redistribute``, ``bfd``, ``timers`` and
+  ``vrfs`` options. ``deleted`` without ``config`` also puts BFD and the timers of
+  the default VRF back to their default value, and removes the redistribution.
+- aos8_static_routes - added the ``vrf`` option.
+- aos8_vlans - added the ``spanning_tree`` option.
 - Resource modules - a command that the switch refuses is now named in the error
   message, with the answer of the switch.
 - terminal - an answer that starts with ``WARNING:`` is now a warning of the
@@ -69,6 +74,12 @@ Main modules
 - aos8_lacp_interfaces - Resource module to configure the LACP options of ports.
 - aos8_vrf_address_family - Resource module to configure the import and export of routes of a VRF.
 - aos8_evpn_global - Resource module to configure the place of a switch in an EVPN fabric.
+- aos8_prefix_lists - Resource module to configure the prefix lists used to select routes.
+- aos8_route_maps - Resource module to configure route maps.
+- aos8_interfaces - Resource module to configure the settings of ports.
+- aos8_lldp_global - Resource module to configure LLDP on the switch.
+- aos8_logging_global - Resource module to configure the switch log.
+- aos8_igmp_snooping - Resource module to configure IGMP snooping.
 
 Modules for one setting or feature
 
