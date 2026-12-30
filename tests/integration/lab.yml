@@ -99,6 +99,12 @@
       - aos8_vrf_address_family
       - aos8_lag_interfaces
       - aos8_lacp_interfaces
+      - aos8_prefix_lists
+      - aos8_route_maps
+      - aos8_interfaces
+      - aos8_lldp_global
+      - aos8_logging_global
+      - aos8_igmp_snooping
       - aos8_hostname
       - aos8_cliconf
     selected: "{{ (targets.split(',') if targets is defined else all_targets) }}"

@@ -4,10 +4,9 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
-
+import os
 from unittest.mock import MagicMock, patch
 
 from ansible_collections.ale.aos8.plugins.modules import aos8_facts
@@ -15,16 +14,16 @@ from ansible_collections.ale.aos8.tests.unit.modules.utils import set_module_arg
 
 from .aos8_module import TestAos8Module, load_fixture
 
-
 FIXTURES = {
     "show vlan": "aos8_vlans.txt",
+    "show configuration snapshot stp": "aos8_vlans_spanning_tree.txt",
     "show vlan members": "aos8_l2_interfaces.txt",
     'show configuration snapshot | grep "ip interface"': "aos8_l3_interfaces.txt",
     "show configuration snapshot | grep '^system name'": "aos8_hostname.txt",
     'show configuration snapshot | grep "aaa radius-server"': "aos8_radius_servers.txt",
     'show configuration snapshot | grep "snmp station"': "aos8_trap_managers.txt",
     'show configuration snapshot | grep "aaa authentication"': "aos8_switch_security.txt",
-    "show configuration snapshot ip-routing": "aos8_static_routes.txt",
+    "show configuration snapshot ip-routing": "aos8_static_routes.txt aos8_route_maps.txt",
     "show configuration snapshot ospf": "aos8_ospfv2.txt",
     "show configuration snapshot bgp": "aos8_ip_bgp_neighbor.txt",
     "show configuration snapshot ntp": "aos8_ntp.txt",
@@ -35,29 +34,26 @@ FIXTURES = {
     "show configuration snapshot linkagg": "aos8_linkagg_static_agg_size.txt",
     "show configuration snapshot ipmr": "aos8_ip_pim_interface.txt",
     "show configuration snapshot svcmgr": "aos8_service_vxlan.txt",
+    "show configuration snapshot interface": "aos8_interfaces.txt",
+    "show configuration snapshot lldp": "aos8_lldp_global.txt",
+    "show configuration snapshot system": "aos8_logging_global.txt",
+    "show configuration snapshot ipms": "aos8_igmp_snooping.txt",
 }
-RESOURCES = sorted(
-    ["bgp", "hostname", "l2_interfaces", "l3_interfaces", "ntp", "ospfv2", "radius_servers"]
-    + ["static_routes", "switch_security", "trap_managers", "vlans"]
-    + ["bfd_global", "bfd_interfaces", "bgp_address_family", "bgp_global"]
-    + ["evpn_global", "ip_anycast_gateway_mac", "ip_bfd_admin_state", "ip_bfd_echo_interval"]
-    + ["ip_bfd_interface", "ip_bfd_interface_admin_state", "ip_bfd_receive", "ip_bfd_transmit"]
-    + ["ip_bgp_address_family_evpn", "ip_bgp_admin_state", "ip_bgp_autonomous_system", "ip_bgp_bfd_state"]
-    + ["ip_bgp_client_to_client_reflection", "ip_bgp_cluster_id", "ip_bgp_evpn_fabric_autonomous_system", "ip_bgp_neighbor"]
-    + ["ip_bgp_neighbor_activate_evpn", "ip_bgp_neighbor_admin_state", "ip_bgp_neighbor_bfd_state", "ip_bgp_neighbor_ebgp_multihop"]
-    + ["ip_bgp_neighbor_evpn_nbr_type_fabric", "ip_bgp_neighbor_remote_as", "ip_bgp_neighbor_route_reflector_client", "ip_bgp_neighbor_ttl_security"]
-    + ["ip_bgp_neighbor_update_source", "ip_export", "ip_import", "ip_interface"]
-    + ["ip_interface_anycast_gateway_address", "ip_interface_rtr_port", "ip_load_bgp", "ip_load_ospf"]
-    + ["ip_ospf_admin_state", "ip_ospf_area", "ip_ospf_bfd_state", "ip_ospf_interface"]
-    + ["ip_ospf_interface_admin_state", "ip_ospf_interface_area", "ip_ospf_interface_bfd_state", "ip_ospf_interface_type"]
-    + ["ip_ospf_spf_timer", "ip_pim_interface", "ip_router_router_id", "ip_static_route"]
-    + ["lacp_interfaces", "lag_interfaces", "linkagg_lacp_agg_actor_admin_key", "linkagg_lacp_agg_actor_system_id"]
-    + ["linkagg_lacp_agg_size", "linkagg_lacp_port_actor_admin_key", "linkagg_lacp_port_actor_system_id", "linkagg_static_agg_size"]
-    + ["linkagg_static_port_agg", "ospf_interfaces", "service_access", "service_bgp_evpn"]
-    + ["service_bgp_evpn_node_type", "service_bgp_evpn_route_target", "service_bgp_evpn_site_id_pod_id", "service_igmp_mld_proxy"]
-    + ["service_redist_source_vrf", "service_sap", "service_vpls", "service_vxlan"]
-    + ["vlan_members_tagged", "vrf", "vrf_address_family"],
+MODULES = os.path.join(
+    os.path.dirname(__file__), "..", "..", "..", "..", "..", "plugins", "modules"
 )
+
+
+def resource_modules():
+    """Every module that reads a configuration is a resource of aos8_facts."""
+    for name in os.listdir(MODULES):
+        if name.startswith("aos8_") and name.endswith(".py"):
+            with open(os.path.join(MODULES, name)) as stream:
+                if "      - rendered\n" in stream.read():
+                    yield name[5:-3]
+
+
+RESOURCES = sorted(resource_modules())
 
 
 class TestAos8FactsModule(TestAos8Module):

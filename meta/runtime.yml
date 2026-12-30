@@ -14,7 +14,9 @@ action_groups:
     - aos8_evpn_global
     - aos8_facts
     - aos8_hostname
+    - aos8_igmp_snooping
     - aos8_image_info
+    - aos8_interfaces
     - aos8_ip_anycast_gateway_mac
     - aos8_ip_bfd_admin_state
     - aos8_ip_bfd_echo_interval
@@ -69,11 +71,15 @@ action_groups:
     - aos8_linkagg_lacp_port_actor_system_id
     - aos8_linkagg_static_agg_size
     - aos8_linkagg_static_port_agg
+    - aos8_lldp_global
     - aos8_lldp_neighbors
+    - aos8_logging_global
     - aos8_ntp
     - aos8_ospf_interfaces
     - aos8_ospfv2
+    - aos8_prefix_lists
     - aos8_radius_servers
+    - aos8_route_maps
     - aos8_service_access
     - aos8_service_bgp_evpn
     - aos8_service_bgp_evpn_node_type
@@ -116,8 +122,12 @@ plugin_routing:
       redirect: ale.aos8.aos8_facts
     hostname:
       redirect: ale.aos8.aos8_hostname
+    igmp_snooping:
+      redirect: ale.aos8.aos8_igmp_snooping
     image_info:
       redirect: ale.aos8.aos8_image_info
+    interfaces:
+      redirect: ale.aos8.aos8_interfaces
     ip_anycast_gateway_mac:
       redirect: ale.aos8.aos8_ip_anycast_gateway_mac
     ip_bfd_admin_state:
@@ -226,16 +236,24 @@ plugin_routing:
       redirect: ale.aos8.aos8_linkagg_static_agg_size
     linkagg_static_port_agg:
       redirect: ale.aos8.aos8_linkagg_static_port_agg
+    lldp_global:
+      redirect: ale.aos8.aos8_lldp_global
     lldp_neighbors:
       redirect: ale.aos8.aos8_lldp_neighbors
+    logging_global:
+      redirect: ale.aos8.aos8_logging_global
     ntp:
       redirect: ale.aos8.aos8_ntp
     ospf_interfaces:
       redirect: ale.aos8.aos8_ospf_interfaces
     ospfv2:
       redirect: ale.aos8.aos8_ospfv2
+    prefix_lists:
+      redirect: ale.aos8.aos8_prefix_lists
     radius_servers:
       redirect: ale.aos8.aos8_radius_servers
+    route_maps:
+      redirect: ale.aos8.aos8_route_maps
     service_access:
       redirect: ale.aos8.aos8_service_access
     service_bgp_evpn:
@@ -293,8 +311,12 @@ plugin_routing:
       redirect: ale.aos8.aos8_facts
     hostname:
       redirect: ale.aos8.aos8_hostname
+    igmp_snooping:
+      redirect: ale.aos8.aos8_igmp_snooping
     image_info:
       redirect: ale.aos8.aos8_image_info
+    interfaces:
+      redirect: ale.aos8.aos8_interfaces
     ip_anycast_gateway_mac:
       redirect: ale.aos8.aos8_ip_anycast_gateway_mac
     ip_bfd_admin_state:
@@ -403,16 +425,24 @@ plugin_routing:
       redirect: ale.aos8.aos8_linkagg_static_agg_size
     linkagg_static_port_agg:
       redirect: ale.aos8.aos8_linkagg_static_port_agg
+    lldp_global:
+      redirect: ale.aos8.aos8_lldp_global
     lldp_neighbors:
       redirect: ale.aos8.aos8_lldp_neighbors
+    logging_global:
+      redirect: ale.aos8.aos8_logging_global
     ntp:
       redirect: ale.aos8.aos8_ntp
     ospf_interfaces:
       redirect: ale.aos8.aos8_ospf_interfaces
     ospfv2:
       redirect: ale.aos8.aos8_ospfv2
+    prefix_lists:
+      redirect: ale.aos8.aos8_prefix_lists
     radius_servers:
       redirect: ale.aos8.aos8_radius_servers
+    route_maps:
+      redirect: ale.aos8.aos8_route_maps
     service_access:
       redirect: ale.aos8.aos8_service_access
     service_bgp_evpn:

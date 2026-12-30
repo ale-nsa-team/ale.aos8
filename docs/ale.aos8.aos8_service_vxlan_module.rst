@@ -198,6 +198,7 @@ Notes
 - The number and the network identifier of a service cannot change. Remove the service first.
 - AOS refuses to remove a service that has access points or IP interfaces.
 - The options from ``config[].bridge_type`` to ``config[].redist_source_vrf`` are for a service with BGP EVPN.
+- The route map of a source VRF must exist. ``ale.aos8.aos8_route_maps`` creates it.
 - The service needs an IP interface before a source VRF is removed or gets another route map. The module gives a warning when the switch keeps an entry.
 
 Examples

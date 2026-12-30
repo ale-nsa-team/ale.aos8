@@ -48,7 +48,9 @@ Name | Description
 [ale.aos8.aos8_evpn_global](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_evpn_global_module.rst)|Resource module to configure the place of a switch in an EVPN fabric
 [ale.aos8.aos8_facts](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_facts_module.rst)|Collect facts from AOS 8 devices
 [ale.aos8.aos8_hostname](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_hostname_module.rst)|Resource module to configure the system name
+[ale.aos8.aos8_igmp_snooping](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_igmp_snooping_module.rst)|Resource module to configure IGMP snooping
 [ale.aos8.aos8_image_info](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_image_info_module.rst)|List the AOS image files of a switch
+[ale.aos8.aos8_interfaces](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_interfaces_module.rst)|Resource module to configure the settings of ports
 [ale.aos8.aos8_ip_anycast_gateway_mac](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ip_anycast_gateway_mac_module.rst)|Resource module to configure the MAC address of the anycast gateways
 [ale.aos8.aos8_ip_bfd_admin_state](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ip_bfd_admin_state_module.rst)|Resource module to enable or disable BFD in a VRF
 [ale.aos8.aos8_ip_bfd_echo_interval](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ip_bfd_echo_interval_module.rst)|Resource module to configure the BFD minimum echo receive interval
@@ -103,11 +105,15 @@ Name | Description
 [ale.aos8.aos8_linkagg_lacp_port_actor_system_id](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_linkagg_lacp_port_actor_system_id_module.rst)|Resource module to configure the actor system ID of LACP ports
 [ale.aos8.aos8_linkagg_static_agg_size](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_linkagg_static_agg_size_module.rst)|Resource module to configure static link aggregates
 [ale.aos8.aos8_linkagg_static_port_agg](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_linkagg_static_port_agg_module.rst)|Resource module to configure the ports of static link aggregates
+[ale.aos8.aos8_lldp_global](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_lldp_global_module.rst)|Resource module to configure LLDP on the switch
 [ale.aos8.aos8_lldp_neighbors](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_lldp_neighbors_module.rst)|Read the LLDP neighbors of a switch
+[ale.aos8.aos8_logging_global](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_logging_global_module.rst)|Resource module to configure the switch log
 [ale.aos8.aos8_ntp](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ntp_module.rst)|Resource module to configure NTP servers
 [ale.aos8.aos8_ospf_interfaces](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ospf_interfaces_module.rst)|Resource module to configure OSPF interfaces
 [ale.aos8.aos8_ospfv2](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_ospfv2_module.rst)|Resource module to configure OSPFv2
+[ale.aos8.aos8_prefix_lists](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_prefix_lists_module.rst)|Resource module to configure the prefix lists used to select routes
 [ale.aos8.aos8_radius_servers](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_radius_servers_module.rst)|Resource module to configure RADIUS servers
+[ale.aos8.aos8_route_maps](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_route_maps_module.rst)|Resource module to configure route maps
 [ale.aos8.aos8_service_access](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_access_module.rst)|Resource module to configure service access ports
 [ale.aos8.aos8_service_bgp_evpn](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_bgp_evpn_module.rst)|Resource module to configure the EVPN settings of a service
 [ale.aos8.aos8_service_bgp_evpn_node_type](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_bgp_evpn_node_type_module.rst)|Resource module to configure the role of a switch in an EVPN fabric
@@ -295,6 +301,94 @@ These tasks configure a leaf with one link to a spine, one port for a host, and 
 ```
 
 The access ports of an EVPN service need `evpn_ethernet_segment: enable`, and `vlan_xlation: enable` with it. The default value of both is `disable`. Without them the leaf may not announce the service to the other leaves. `aos8_service_sap` gives a warning when the Ethernet segment is missing.
+
+### Announcing the routes of the fabric to a router
+
+These tasks go on with the leaf of the last example. A campus router is on port 1/1/3. It gets only the networks of the prefix list, with OSPF. The names must exist before they are used, so the order is: prefix list, route map, import, redistribution. To remove them, use the opposite order.
+
+```yaml
+---
+- name: Create the VRF of the campus
+  ale.aos8.aos8_vrf:
+    config:
+      - vrf_name: CAMPUS
+    state: merged
+
+- name: Create the interface to the campus router
+  ale.aos8.aos8_l3_interfaces:
+    config:
+      - name: to-campus
+        vrf: CAMPUS
+        address: 198.51.100.129
+        mask: 255.255.255.252
+        type: rtr-port
+        port_id: "4010"
+        rtr_port:
+          port: 1/1/3
+    state: merged
+
+- name: Select the networks that the campus can have
+  ale.aos8.aos8_prefix_lists:
+    config:
+      - vrf: CAMPUS
+        afi: ipv4
+        prefix_lists:
+          - name: USERS-NETWORKS
+            entries:
+              - prefix: 203.0.113.0/24
+                action: permit
+    state: merged
+
+- name: Announce them with a metric
+  ale.aos8.aos8_route_maps:
+    config:
+      - vrf: CAMPUS
+        route_map: TO-CAMPUS
+        entries:
+          - sequence: 10
+            action: permit
+            match:
+              ip:
+                address:
+                  prefix_lists:
+                    - USERS-NETWORKS
+            set:
+              metric:
+                value: 10
+    state: merged
+
+- name: Import the routes of the users in the VRF of the campus
+  ale.aos8.aos8_vrf_address_family:
+    config:
+      - name: USERS
+        address_families:
+          - afi: ipv4
+            export:
+              to_all_vrfs: false
+      - name: CAMPUS
+        address_families:
+          - afi: ipv4
+            distance: 100
+            import:
+              - vrf: USERS
+    state: merged
+
+- name: Announce the selected ones with OSPF
+  ale.aos8.aos8_ospfv2:
+    config:
+      vrfs:
+        - vrf: CAMPUS
+          admin_state: enable
+          redistribute:
+            - protocol: import
+              route_map: TO-CAMPUS
+          areas:
+            - area_id: 0.0.0.0
+              interfaces:
+                - interface: to-campus
+                  admin_state: enable
+    state: merged
+```
 
 The collection also has modules that configure a single setting, such as `aos8_ip_bgp_neighbor_remote_as`. For new playbooks, use the modules that group the options of a protocol, such as `aos8_bgp_global`.
 

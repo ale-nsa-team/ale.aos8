@@ -34,6 +34,7 @@ notes:
   - AOS refuses to remove a service that has access points or IP interfaces.
   - The options from O(config[].bridge_type) to O(config[].redist_source_vrf) are for a service with
     BGP EVPN.
+  - The route map of a source VRF must exist. M(ale.aos8.aos8_route_maps) creates it.
   - The service needs an IP interface before a source VRF is removed or gets another route map. The
     module gives a warning when the switch keeps an entry.
 options:

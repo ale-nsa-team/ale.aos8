@@ -40,6 +40,7 @@
           - '''ansible_net_version'' not in result.ansible_facts'
           - result.ansible_facts.ansible_network_resources | length == 2
         fail_msg: '{{ result | to_json }}'
+    # a resource of a later version does not make this case fail
     - name: Collect the basic facts and every resource
       ale.aos8.aos8_facts:
         gather_subset: all
@@ -48,7 +49,7 @@
     - name: Check the result
       ansible.builtin.assert:
         that:
-          - result.ansible_facts.ansible_network_resources.keys() | sort == ['bfd_global', 'bfd_interfaces', 'bgp', 'bgp_address_family', 'bgp_global', 'evpn_global', 'hostname', 'ip_anycast_gateway_mac', 'ip_bfd_admin_state', 'ip_bfd_echo_interval', 'ip_bfd_interface', 'ip_bfd_interface_admin_state', 'ip_bfd_receive', 'ip_bfd_transmit', 'ip_bgp_address_family_evpn', 'ip_bgp_admin_state', 'ip_bgp_autonomous_system', 'ip_bgp_bfd_state', 'ip_bgp_client_to_client_reflection', 'ip_bgp_cluster_id', 'ip_bgp_evpn_fabric_autonomous_system', 'ip_bgp_neighbor', 'ip_bgp_neighbor_activate_evpn', 'ip_bgp_neighbor_admin_state', 'ip_bgp_neighbor_bfd_state', 'ip_bgp_neighbor_ebgp_multihop', 'ip_bgp_neighbor_evpn_nbr_type_fabric', 'ip_bgp_neighbor_remote_as', 'ip_bgp_neighbor_route_reflector_client', 'ip_bgp_neighbor_ttl_security', 'ip_bgp_neighbor_update_source', 'ip_export', 'ip_import', 'ip_interface', 'ip_interface_anycast_gateway_address', 'ip_interface_rtr_port', 'ip_load_bgp', 'ip_load_ospf', 'ip_ospf_admin_state', 'ip_ospf_area', 'ip_ospf_bfd_state', 'ip_ospf_interface', 'ip_ospf_interface_admin_state', 'ip_ospf_interface_area', 'ip_ospf_interface_bfd_state', 'ip_ospf_interface_type', 'ip_ospf_spf_timer', 'ip_pim_interface', 'ip_router_router_id', 'ip_static_route', 'l2_interfaces', 'l3_interfaces', 'lacp_interfaces', 'lag_interfaces', 'linkagg_lacp_agg_actor_admin_key', 'linkagg_lacp_agg_actor_system_id', 'linkagg_lacp_agg_size', 'linkagg_lacp_port_actor_admin_key', 'linkagg_lacp_port_actor_system_id', 'linkagg_static_agg_size', 'linkagg_static_port_agg', 'ntp', 'ospf_interfaces', 'ospfv2', 'radius_servers', 'service_access', 'service_bgp_evpn', 'service_bgp_evpn_node_type', 'service_bgp_evpn_route_target', 'service_bgp_evpn_site_id_pod_id', 'service_igmp_mld_proxy', 'service_redist_source_vrf', 'service_sap', 'service_vpls', 'service_vxlan', 'static_routes', 'switch_security', 'trap_managers', 'vlan_members_tagged', 'vlans', 'vrf', 'vrf_address_family']
+          - (['bfd_global', 'bfd_interfaces', 'bgp', 'bgp_address_family', 'bgp_global', 'evpn_global', 'hostname', 'igmp_snooping', 'interfaces', 'ip_anycast_gateway_mac', 'ip_bfd_admin_state', 'ip_bfd_echo_interval', 'ip_bfd_interface', 'ip_bfd_interface_admin_state', 'ip_bfd_receive', 'ip_bfd_transmit', 'ip_bgp_address_family_evpn', 'ip_bgp_admin_state', 'ip_bgp_autonomous_system', 'ip_bgp_bfd_state', 'ip_bgp_client_to_client_reflection', 'ip_bgp_cluster_id', 'ip_bgp_evpn_fabric_autonomous_system', 'ip_bgp_neighbor', 'ip_bgp_neighbor_activate_evpn', 'ip_bgp_neighbor_admin_state', 'ip_bgp_neighbor_bfd_state', 'ip_bgp_neighbor_ebgp_multihop', 'ip_bgp_neighbor_evpn_nbr_type_fabric', 'ip_bgp_neighbor_remote_as', 'ip_bgp_neighbor_route_reflector_client', 'ip_bgp_neighbor_ttl_security', 'ip_bgp_neighbor_update_source', 'ip_export', 'ip_import', 'ip_interface', 'ip_interface_anycast_gateway_address', 'ip_interface_rtr_port', 'ip_load_bgp', 'ip_load_ospf', 'ip_ospf_admin_state', 'ip_ospf_area', 'ip_ospf_bfd_state', 'ip_ospf_interface', 'ip_ospf_interface_admin_state', 'ip_ospf_interface_area', 'ip_ospf_interface_bfd_state', 'ip_ospf_interface_type', 'ip_ospf_spf_timer', 'ip_pim_interface', 'ip_router_router_id', 'ip_static_route', 'l2_interfaces', 'l3_interfaces', 'lacp_interfaces', 'lag_interfaces', 'linkagg_lacp_agg_actor_admin_key', 'linkagg_lacp_agg_actor_system_id', 'linkagg_lacp_agg_size', 'linkagg_lacp_port_actor_admin_key', 'linkagg_lacp_port_actor_system_id', 'linkagg_static_agg_size', 'linkagg_static_port_agg', 'lldp_global', 'logging_global', 'ntp', 'ospf_interfaces', 'ospfv2', 'prefix_lists', 'radius_servers', 'route_maps', 'service_access', 'service_bgp_evpn', 'service_bgp_evpn_node_type', 'service_bgp_evpn_route_target', 'service_bgp_evpn_site_id_pod_id', 'service_igmp_mld_proxy', 'service_redist_source_vrf', 'service_sap', 'service_vpls', 'service_vxlan', 'static_routes', 'switch_security', 'trap_managers', 'vlan_members_tagged', 'vlans', 'vrf', 'vrf_address_family'] | difference(result.ansible_facts.ansible_network_resources.keys()) | length) == 0
           - result.ansible_facts.ansible_net_version | length > 0
         fail_msg: '{{ result | to_json }}'
     - name: Collect only the bgp resource
@@ -1103,6 +1104,84 @@
       ansible.builtin.assert:
         that:
           - result.ansible_facts.ansible_network_resources.keys() | list == ['lacp_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the prefix_lists resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - prefix_lists
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['prefix_lists']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the route_maps resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - route_maps
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['route_maps']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the lldp_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - lldp_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['lldp_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the logging_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - logging_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['logging_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the igmp_snooping resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - igmp_snooping
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['igmp_snooping']
         fail_msg: '{{ result | to_json }}'
     - name: Collect only the vlans resource
       ale.aos8.aos8_facts:

@@ -55,6 +55,8 @@ options:
       - bgp_global
       - evpn_global
       - hostname
+      - igmp_snooping
+      - interfaces
       - ip_anycast_gateway_mac
       - ip_bfd_admin_state
       - ip_bfd_echo_interval
@@ -109,10 +111,14 @@ options:
       - linkagg_lacp_port_actor_system_id
       - linkagg_static_agg_size
       - linkagg_static_port_agg
+      - lldp_global
+      - logging_global
       - ntp
       - ospf_interfaces
       - ospfv2
+      - prefix_lists
       - radius_servers
+      - route_maps
       - service_access
       - service_bgp_evpn
       - service_bgp_evpn_node_type

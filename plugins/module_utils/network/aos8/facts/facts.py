@@ -38,6 +38,12 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.evpn_g
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.hostname.hostname import (
     HostnameFacts,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.igmp_snooping.igmp_snooping import (
+    IgmpSnoopingFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.interfaces.interfaces import (
+    InterfacesFacts,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.ip_anycast_gateway_mac.ip_anycast_gateway_mac import (
     IpAnycastGatewayMacFacts,
 )
@@ -200,6 +206,12 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.linkag
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.linkagg_static_port_agg.linkagg_static_port_agg import (
     LinkaggStaticPortAggFacts,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.lldp_global.lldp_global import (
+    LldpGlobalFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.logging_global.logging_global import (
+    LoggingGlobalFacts,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.ntp.ntp import (
     Ntp_Facts,
 )
@@ -209,8 +221,14 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.ospf_i
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.ospfv2.ospfv2 import (
     OspfV2_Facts,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.prefix_lists.prefix_lists import (
+    PrefixListsFacts,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.radius_servers.radius_servers import (
     Radius_serversFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.route_maps.route_maps import (
+    RouteMapsFacts,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.service_access.service_access import (
     ServiceAccessFacts,
@@ -277,6 +295,8 @@ FACT_RESOURCE_SUBSETS = dict(
     bgp_global=BgpGlobalFacts,
     evpn_global=EvpnGlobalFacts,
     hostname=HostnameFacts,
+    igmp_snooping=IgmpSnoopingFacts,
+    interfaces=InterfacesFacts,
     ip_anycast_gateway_mac=IpAnycastGatewayMacFacts,
     ip_bfd_admin_state=IpBfdAdminStateFacts,
     ip_bfd_echo_interval=IpBfdEchoIntervalFacts,
@@ -331,10 +351,14 @@ FACT_RESOURCE_SUBSETS = dict(
     linkagg_lacp_port_actor_system_id=LinkaggLacpPortActorSystemIdFacts,
     linkagg_static_agg_size=LinkaggStaticAggSizeFacts,
     linkagg_static_port_agg=LinkaggStaticPortAggFacts,
+    lldp_global=LldpGlobalFacts,
+    logging_global=LoggingGlobalFacts,
     ntp=Ntp_Facts,
     ospf_interfaces=OspfInterfacesFacts,
     ospfv2=OspfV2_Facts,
+    prefix_lists=PrefixListsFacts,
     radius_servers=Radius_serversFacts,
+    route_maps=RouteMapsFacts,
     service_access=ServiceAccessFacts,
     service_bgp_evpn=ServiceBgpEvpnFacts,
     service_bgp_evpn_node_type=ServiceBgpEvpnNodeTypeFacts,
