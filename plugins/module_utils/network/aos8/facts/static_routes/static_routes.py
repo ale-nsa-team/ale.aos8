@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -20,16 +19,19 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.base i
 
 
 class Static_routesFacts(Aos8FactsBase):
-    """Reads the static routes of the default VRF from the configuration snapshot"""
+    """Reads the static routes of every VRF from the configuration snapshot"""
 
     RESOURCE = "static_routes"
     ARGSPEC = Static_routesArgs
     COMMAND = "show configuration snapshot ip-routing"
 
     LINE = re.compile(
-        r"^ip\s+static-route\s+(?P<dest>[\d.]+(?:/\d+)?)(?:\s+mask\s+(?P<mask>[\d.]+))?\s+"
+        r'^(?:vrf\s+"?(?P<vrf>[^"\s]+)"?\s+)?ip\s+static-route\s+(?P<dest>[\d.]+(?:/\d+)?)(?:\s+mask\s+(?P<mask>[\d.]+))?\s+'
         r'(?:gateway\s+(?P<gateway>\S+)|interface\s+"?(?P<interface>[^"\s]+)"?)(?P<options>.*)$',
     )
+
+    # "vrf create RED profile max", or "vrf default" alone on its line
+    CONTEXT = re.compile(r'^vrf\s+(?:create\s+"?([^"\s]+)"?(?:\s.*)?|"?([^"\s]+)"?)$')
 
     @staticmethod
     def _prefix(dest, mask):
@@ -39,13 +41,15 @@ class Static_routesFacts(Aos8FactsBase):
         return dest
 
     def parse(self, data):
-        routes = {}
-        order = []
+        vrfs = {}
+        context = None
         for line in data.splitlines():
             line = line.strip()
-            if line.startswith("vrf "):
-                # routes listed after a "vrf create" line belong to another VRF
-                break
+            entered = self.CONTEXT.match(line)
+            if entered:
+                # routes listed after this line without a VRF belong to this one
+                context = entered.group(1) or entered.group(2)
+                continue
             match = self.LINE.match(line)
             if not match:
                 continue
@@ -55,7 +59,10 @@ class Static_routesFacts(Aos8FactsBase):
             else:
                 hop["interface"] = match.group("interface")
             options = match.group("options")
-            for field, pattern in (("admin_distance", r"\smetric\s+(\d+)"), ("tag", r"\stag\s+(\d+)")):
+            for field, pattern in (
+                ("admin_distance", r"\smetric\s+(\d+)"),
+                ("tag", r"\stag\s+(\d+)"),
+            ):
                 found = re.search(pattern, options)
                 if found:
                     hop[field] = int(found.group(1))
@@ -63,10 +70,13 @@ class Static_routesFacts(Aos8FactsBase):
             if found:
                 hop["description"] = found.group(1)
             dest = self._prefix(match.group("dest"), match.group("mask"))
-            if dest not in routes:
-                routes[dest] = []
-                order.append(dest)
-            routes[dest].append(hop)
-        if not routes:
-            return []
-        return [{"routes": [{"dest": dest, "next_hops": routes[dest]} for dest in order]}]
+            vrf = match.group("vrf") or context
+            routes = vrfs.setdefault(None if vrf == "default" else vrf, {})
+            routes.setdefault(dest, []).append(hop)
+        return [
+            dict(
+                {"vrf": vrf} if vrf else {},
+                routes=[{"dest": dest, "next_hops": hops} for dest, hops in vrfs[vrf].items()],
+            )
+            for vrf in sorted(vrfs, key=lambda name: name or "")
+        ]

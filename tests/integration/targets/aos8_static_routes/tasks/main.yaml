@@ -5,6 +5,12 @@
     command: '{{ item }}'
   loop:
     - vrf default
+    - no vrf RED
+    - no vlan 33
+    - vlan 33 admin-state enable
+    - vrf create RED
+    - vrf default
+    - vrf RED ip interface "red33" address 10.60.0.1 mask 255.255.255.0 vlan 33
     - no ip static-route 172.31.1.0/24 gateway 10.10.10.254
     - no ip static-route 172.31.1.0/24 gateway 10.10.10.253
     - no ip static-route 172.31.2.0/24 gateway 10.10.10.254
@@ -165,6 +171,222 @@
           - 'result.parsed == [{''routes'': [{''dest'': ''172.31.251.0/24'', ''next_hops'': [{''interface'': ''int_20'', ''admin_distance'': 1}]}, {''dest'': ''172.31.253.0/24'', ''next_hops'': [{''forward_router_address'':
             ''10.10.10.2'', ''admin_distance'': 1, ''tag'': 7, ''description'': ''valroute''}]}]}]'
         fail_msg: '{{ result | to_json }}'
+    - name: Create a static route in a VRF
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+              - dest: 172.31.4.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+                    tag: 9
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip static-route 172.31.1.0/24 gateway 10.60.0.254', 'vrf RED ip static-route 172.31.4.0/24 gateway 10.60.0.254 tag 9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('vrf RED ip static-route 172.31.1.0/24 gateway 10.60.0.254')
+          - cli.stdout is search('ip static-route 172.31.1.0/24 gateway 10.10.10.253')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create a static route in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+              - dest: 172.31.4.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+                    tag: 9
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the static routes of every VRF
+      ale.aos8.aos8_static_routes:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - '''vrf'' not in result.gathered[0]'
+          - result.gathered[1].vrf == 'RED'
+          - result.gathered[1].routes | map(attribute='dest') | list == ['172.31.1.0/24', '172.31.4.0/24']
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only this route in a VRF
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.4.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+                    tag: 9
+          - vrf: default
+            routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.10.10.253
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip static-route 172.31.1.0/24 gateway 10.60.0.254']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('vrf RED ip static-route 172.31.4.0/24')
+          - cli.stdout is search('ip static-route 172.31.1.0/24 gateway 10.10.10.253')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only this route in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.4.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+                    tag: 9
+          - vrf: default
+            routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.10.10.253
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave a VRF out of the task (its routes stay)
+      ale.aos8.aos8_static_routes:
+        config:
+          - routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.10.10.253
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('vrf RED ip static-route 172.31.4.0/24')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Make the static routes of a VRF match the task (the default VRF does not change)
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.5.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip static-route 172.31.4.0/24 gateway 10.60.0.254', 'vrf RED ip static-route 172.31.5.0/24 gateway 10.60.0.254']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf RED ip static-route 172.31.4.0')
+          - cli.stdout is search('(?m)^ip static-route 172.31.1.0/24 gateway 10.10.10.253')
+          - cli.stdout is search('vrf RED ip static-route 172.31.5.0/24')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the static routes of a VRF match the task (the default VRF does not change) (run again: nothing changes)'
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.5.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every static route of a VRF
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip static-route 172.31.5.0/24 gateway 10.60.0.254']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf RED ip static-route ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every static route of a VRF (run again: nothing changes)'
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
     - name: Remove every next hop of a destination
       ale.aos8.aos8_static_routes:
         config:
@@ -224,5 +446,7 @@
         command: '{{ item }}'
       loop:
         - vrf default
+        - no vrf RED
+        - no vlan 33
       changed_when: false
       failed_when: false
