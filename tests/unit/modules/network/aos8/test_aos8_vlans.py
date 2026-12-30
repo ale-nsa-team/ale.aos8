@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 from ansible_collections.ale.aos8.plugins.modules import aos8_vlans
@@ -21,9 +20,27 @@ class TestAos8VlansModule(TestAos8ResourceModule):
         self.assertEqual(
             result["gathered"],
             [
-                {"vlan_id": 1, "name": "VLAN 1", "admin": "enable", "mtu": 1500, "operational_state": "enable"},
-                {"vlan_id": 10, "name": "VAL-ISL", "admin": "enable", "mtu": 1500, "operational_state": "enable"},
-                {"vlan_id": 20, "name": "VAL-CLIENT", "admin": "enable", "mtu": 1500, "operational_state": "enable"},
+                {
+                    "vlan_id": 1,
+                    "name": "VLAN 1",
+                    "admin": "enable",
+                    "mtu": 1500,
+                    "operational_state": "enable",
+                },
+                {
+                    "vlan_id": 10,
+                    "name": "VAL-ISL",
+                    "admin": "enable",
+                    "mtu": 1500,
+                    "operational_state": "enable",
+                },
+                {
+                    "vlan_id": 20,
+                    "name": "VAL-CLIENT",
+                    "admin": "enable",
+                    "mtu": 1500,
+                    "operational_state": "enable",
+                },
                 {
                     "vlan_id": 99,
                     "name": "VAL 99 with spaces",
@@ -46,11 +63,16 @@ class TestAos8VlansModule(TestAos8ResourceModule):
         )
 
     def test_merged_new_vlan_minimal(self):
-        self.run_module(changed=True, config=[dict(vlan_id=30)], commands=["vlan 30 admin-state enable"])
+        self.run_module(
+            changed=True, config=[dict(vlan_id=30)], commands=["vlan 30 admin-state enable"]
+        )
 
     def test_merged_idempotent(self):
         self.run_module(
-            config=[dict(vlan_id=20, name="VAL-CLIENT"), dict(vlan_id=99, name="VAL 99 with spaces", mtu=1280)],
+            config=[
+                dict(vlan_id=20, name="VAL-CLIENT"),
+                dict(vlan_id=99, name="VAL 99 with spaces", mtu=1280),
+            ],
             commands=[],
         )
 
@@ -81,11 +103,18 @@ class TestAos8VlansModule(TestAos8ResourceModule):
             changed=True,
             state="overridden",
             config=[dict(vlan_id=10, name="VAL-ISL"), dict(vlan_id=30, name="Voice")],
-            commands=["no vlan 20", "no vlan 99", "vlan 30 admin-state enable", 'vlan 30 name "Voice"'],
+            commands=[
+                "no vlan 20",
+                "no vlan 99",
+                "vlan 30 admin-state enable",
+                'vlan 30 name "Voice"',
+            ],
         )
 
     def test_deleted(self):
-        self.run_module(changed=True, state="deleted", config=[dict(vlan_id=20)], commands=["no vlan 20"])
+        self.run_module(
+            changed=True, state="deleted", config=[dict(vlan_id=20)], commands=["no vlan 20"]
+        )
 
     def test_deleted_absent_is_idempotent(self):
         self.run_module(state="deleted", config=[dict(vlan_id=555)], commands=[])
@@ -98,8 +127,12 @@ class TestAos8VlansModule(TestAos8ResourceModule):
         )
 
     def test_rendered(self):
-        result = self.run_module(state="rendered", config=[dict(vlan_id=998, name="Vlan 998", admin="disable")])
-        self.assertEqual(result["rendered"], ["vlan 998 admin-state disable", 'vlan 998 name "Vlan 998"'])
+        result = self.run_module(
+            state="rendered", config=[dict(vlan_id=998, name="Vlan 998", admin="disable")]
+        )
+        self.assertEqual(
+            result["rendered"], ["vlan 998 admin-state disable", 'vlan 998 name "Vlan 998"']
+        )
 
     def test_check_mode_does_not_configure(self):
         result = self.run_module_check(config=[dict(vlan_id=30)])
@@ -107,3 +140,30 @@ class TestAos8VlansModule(TestAos8ResourceModule):
 
     def test_merged_without_config_fails(self):
         self.run_module(failed=True, state="merged")
+
+    def test_spanning_tree(self):
+        self._data += "\n! STP:\nspantree vlan 10 admin-state enable \nspantree vlan 20 admin-state disable \n"
+        gathered = self.run_module(state="gathered")["gathered"]
+        shown = dict((vlan["vlan_id"], vlan.get("spanning_tree")) for vlan in gathered)
+        self.assertEqual(shown, {1: None, 10: None, 20: "disable", 99: None})
+        for state in ("merged", "replaced", "overridden"):
+            self.run_module(state=state, config=gathered, commands=[])
+        # left out: the state stays
+        config = [dict(vlan_id=20, name="VAL-CLIENT")]
+        self.run_module(state="replaced", config=config, commands=[])
+        self.run_module(
+            changed=True,
+            config=[
+                dict(vlan_id=10, spanning_tree="disable"),
+                dict(vlan_id=20, spanning_tree="enable"),
+                dict(vlan_id=30, spanning_tree="enable"),
+                dict(vlan_id=31, spanning_tree="disable"),
+            ],
+            commands=[
+                "spantree vlan 10 admin-state disable",
+                "spantree vlan 20 admin-state enable",
+                "vlan 30 admin-state enable",
+                "vlan 31 admin-state enable",
+                "spantree vlan 31 admin-state disable",
+            ],
+        )

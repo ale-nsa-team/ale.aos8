@@ -55,6 +55,18 @@ options:
         description:
           - Maximum IP packet size of the VLAN, in bytes. The switch default is 1500.
         type: int
+      spanning_tree:
+        description:
+          - Spanning tree state of the VLAN. The switch enables it for a new VLAN.
+          - It is used when the switch runs one spanning tree for each VLAN. In flat mode, AOS accepts the
+            value without effect.
+          - With O(state=replaced) and O(state=overridden), the state stays when it is left out. The module
+            returns it only when it is V(disable).
+        type: str
+        choices:
+          - enable
+          - disable
+        version_added: 1.2.0
       operational_state:
         description:
           - Operational state of the VLAN. This value is read from the switch and returned by the module.
@@ -66,7 +78,8 @@ options:
   running_config:
     description:
       - Text to convert into structured data. Only used with O(state=parsed).
-      - Give the output of C(show vlan) from the switch.
+      - Give the output of C(show vlan) from the switch, and the one of C(show configuration snapshot stp) for
+        O(config[].spanning_tree).
     type: str
   state:
     description:
@@ -189,6 +202,17 @@ EXAMPLES = r"""
 #   admin: enable
 #   mtu: 1280
 #   operational_state: disable
+
+- name: Disable the spanning tree of a VLAN
+  ale.aos8.aos8_vlans:
+    config:
+      - vlan_id: 30
+        spanning_tree: disable
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# spantree vlan 30 admin-state disable
 
 - name: Remove VLAN 30
   ale.aos8.aos8_vlans:

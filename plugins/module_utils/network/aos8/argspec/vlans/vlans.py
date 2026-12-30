@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -24,13 +23,22 @@ class VlansArgs(object):  # pylint: disable=R0903
                 "name": {"type": "str"},
                 "admin": {"type": "str", "choices": ["enable", "disable"]},
                 "mtu": {"type": "int"},
+                "spanning_tree": {"type": "str", "choices": ["enable", "disable"]},
                 "operational_state": {"type": "str", "choices": ["enable", "disable"]},
             },
         },
         "running_config": {"type": "str"},
         "state": {
             "type": "str",
-            "choices": ["merged", "replaced", "overridden", "deleted", "gathered", "rendered", "parsed"],
+            "choices": [
+                "merged",
+                "replaced",
+                "overridden",
+                "deleted",
+                "gathered",
+                "rendered",
+                "parsed",
+            ],
             "default": "merged",
         },
     }

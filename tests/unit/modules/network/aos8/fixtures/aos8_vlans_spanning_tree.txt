@@ -1,0 +1,4 @@
+! STP:
+spantree vlan 1 admin-state enable 
+spantree vlan 10 admin-state enable 
+spantree vlan 20 admin-state disable 

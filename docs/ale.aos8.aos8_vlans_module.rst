@@ -48,6 +48,10 @@ Parameters
      - str
      - ``enable``, ``disable``
      - Operational state of the VLAN. This value is read from the switch and returned by the module. It is ignored when given in a task.
+   * - – ``spanning_tree``
+     - str
+     - ``enable``, ``disable``
+     - Spanning tree state of the VLAN. The switch enables it for a new VLAN. It is used when the switch runs one spanning tree for each VLAN. In flat mode, AOS accepts the value without effect. With ``state=replaced`` and ``state=overridden``, the state stays when it is left out. The module returns it only when it is ``disable``.
    * - – ``vlan_id``
      - int / **required**
      -
@@ -55,7 +59,7 @@ Parameters
    * - ``running_config``
      - str
      -
-     - Text to convert into structured data. Only used with ``state=parsed``. Give the output of ``show vlan`` from the switch.
+     - Text to convert into structured data. Only used with ``state=parsed``. Give the output of ``show vlan`` from the switch, and the one of ``show configuration snapshot stp`` for ``config[].spanning_tree``.
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
@@ -165,6 +169,17 @@ Examples
     #   admin: enable
     #   mtu: 1280
     #   operational_state: disable
+
+    - name: Disable the spanning tree of a VLAN
+      ale.aos8.aos8_vlans:
+        config:
+          - vlan_id: 30
+            spanning_tree: disable
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # spantree vlan 30 admin-state disable
 
     - name: Remove VLAN 30
       ale.aos8.aos8_vlans:
