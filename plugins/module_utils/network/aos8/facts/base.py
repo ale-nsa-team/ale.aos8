@@ -24,6 +24,8 @@ class Aos8FactsBase(object):
 
     A subclass sets RESOURCE, ARGSPEC and COMMAND and implements parse(),
     which turns the device output into the ``config`` structure of the module.
+    COMMAND is one command, or several ones when the resource is in several parts of
+    the configuration. parse() then has all the outputs in one text.
     """
 
     RESOURCE = None
@@ -35,7 +37,8 @@ class Aos8FactsBase(object):
         self.argument_spec = self.ARGSPEC.argument_spec
 
     def get_device_data(self, connection):
-        return connection.get(self.COMMAND)
+        commands = [self.COMMAND] if isinstance(self.COMMAND, str) else self.COMMAND
+        return "\n".join(connection.get(command) or "" for command in commands)
 
     def parse(self, data):
         raise NotImplementedError
