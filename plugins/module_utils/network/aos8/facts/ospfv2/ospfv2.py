@@ -23,8 +23,14 @@ class OspfV2_Facts(Aos8FactsBase):
 
     RESOURCE = "ospfv2"
     ARGSPEC = OspfV2_Args
-    COMMAND = "show configuration snapshot ospf"
+    COMMAND = ("show configuration snapshot ospf", "show configuration snapshot ip-routing")
 
+    REDIST = (
+        r'ip redist (?P<protocol>\S+) into ospf (?:all-routes|route-map "?(?P<route_map>[^"]+?)"?)'
+        r"(?: admin-state (?P<admin_state>\S+))?\s*$"
+    )
+    # a stub area shows that it has no default metric, an NSSA area shows that it has one
+    NO_METRIC = r"no ip ospf area (?P<area_id>\S+) default-metric 0\s*$"
     INTERFACE = re.compile(r'(?:"(?P<name>[^"]+)"|(?P<plain>\S+))(?P<options>.*)$')
 
     def parse(self, data):
@@ -41,6 +47,18 @@ class OspfV2_Facts(Aos8FactsBase):
             )
             vrf["loaded"] = vrf["loaded"] or bool(entry.get("load"))
             self._read(entry.get("text", "").strip(), vrf)
+        for entry in self.matches(r"ip router router-id (?P<router_id>\S+)\s*$", data):
+            vrf = found.get(entry.get("vrf_name"))
+            if vrf:
+                vrf["config"]["router_id"] = entry["router_id"]
+        for entry in self.matches(self.NO_METRIC, data):
+            vrf = found.get(entry.get("vrf_name"))
+            if vrf and entry["area_id"] in vrf["areas"]:
+                vrf["areas"][entry["area_id"]]["default_metric"] = False
+        for entry in self.matches(self.REDIST, data):
+            vrf = found.get(entry.pop("vrf_name", None))
+            if vrf:
+                vrf["config"].setdefault("redistribute", []).append(entry)
         vrfs = dict((name, self._result(vrf)) for name, vrf in found.items() if vrf["loaded"])
         result = vrfs.pop(None, {})
         if vrfs:
@@ -62,6 +80,10 @@ class OspfV2_Facts(Aos8FactsBase):
             area = vrf["areas"].setdefault(words[0], {"area_id": words[0]})
             if words[1:2] in (["type"], ["summary"]):
                 area[words[1]] = words[2]
+            if words[1:] == ["type", "nssa"]:
+                area["default_metric"] = False
+            elif words[1:2] == ["default-metric"]:
+                area.pop("default_metric", None)
         elif keyword == "interface":
             match = self.INTERFACE.match(rest)
             if match:

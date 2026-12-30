@@ -28,6 +28,7 @@ author:
 notes:
   - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
+  - AOS announces the routes of another protocol when this protocol and OSPF are loaded and enabled.
   - After a change, the configuration is saved to flash with C(write memory flash-synchro), unless C(ansible_aos_write_memory_flash)
     is set to C(false). Saving needs C(ansible_command_timeout) to be 60 seconds or more.
 options:
@@ -36,6 +37,13 @@ options:
       - The OSPFv2 configuration.
     type: dict
     suboptions:
+      router_id:
+        description:
+          - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and BGP.
+          - It does not change when it is left out. AOS has no command to remove it, so O(state=deleted)
+            keeps it.
+        type: str
+        version_added: 1.2.0
       admin_state:
         description:
           - Administrative state of OSPF on the switch.
@@ -72,6 +80,14 @@ options:
             choices:
               - enable
               - disable
+          default_metric:
+            description:
+              - Default metric of a V(stub) or V(nssa) area. V(false) removes it from the configuration, C(no
+                ip ospf area <area> default-metric 0) in AOS.
+              - With O(state=replaced) and O(state=overridden), it does not change when it is left out. The module
+                returns it only when it is V(false).
+            type: bool
+            version_added: 1.2.0
           interfaces:
             description:
               - IP interfaces that belong to the area. M(ale.aos8.aos8_ospf_interfaces) manages their
@@ -91,6 +107,41 @@ options:
                 choices:
                   - enable
                   - disable
+      redistribute:
+        description:
+          - Routes of other protocols that OSPF announces.
+          - With O(state=replaced) and O(state=overridden), the redistribution does not change when it is
+            left out. An empty list removes it.
+        type: list
+        elements: dict
+        version_added: 1.2.0
+        suboptions:
+          protocol:
+            description:
+              - Where the routes come from. V(import) is for the routes that the VRF imports from another
+                VRF or from EVPN.
+            type: str
+            required: true
+            choices:
+              - local
+              - static
+              - rip
+              - isis
+              - bgp
+              - spb-mgmt
+              - import
+          route_map:
+            description:
+              - Name of the route map that selects the routes. Every route is announced when it is left out.
+                M(ale.aos8.aos8_route_maps) creates it.
+            type: str
+          admin_state:
+            description:
+              - Administrative state of the redistribution. A new one is enabled.
+            type: str
+            choices:
+              - enable
+              - disable
       bfd:
         description:
           - BFD for OSPF. It must also be enabled on the switch and on the interfaces.
@@ -129,6 +180,13 @@ options:
                 of the VRF.
             type: str
             required: true
+          router_id:
+            description:
+              - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and BGP.
+              - It does not change when it is left out. AOS has no command to remove it, so O(state=deleted)
+                keeps it.
+            type: str
+            version_added: 1.2.0
           admin_state:
             description:
               - Administrative state of OSPF on the switch.
@@ -167,6 +225,14 @@ options:
                 choices:
                   - enable
                   - disable
+              default_metric:
+                description:
+                  - Default metric of a V(stub) or V(nssa) area. V(false) removes it from the configuration, C(no
+                    ip ospf area <area> default-metric 0) in AOS.
+                  - With O(state=replaced) and O(state=overridden), it does not change when it is left out. The module
+                    returns it only when it is V(false).
+                type: bool
+                version_added: 1.2.0
               interfaces:
                 description:
                   - IP interfaces that belong to the area. M(ale.aos8.aos8_ospf_interfaces) manages
@@ -186,6 +252,41 @@ options:
                     choices:
                       - enable
                       - disable
+          redistribute:
+            description:
+              - Routes of other protocols that OSPF announces.
+              - With O(state=replaced) and O(state=overridden), the redistribution does not change when it is
+                left out. An empty list removes it.
+            type: list
+            elements: dict
+            version_added: 1.2.0
+            suboptions:
+              protocol:
+                description:
+                  - Where the routes come from. V(import) is for the routes that the VRF imports from another
+                    VRF or from EVPN.
+                type: str
+                required: true
+                choices:
+                  - local
+                  - static
+                  - rip
+                  - isis
+                  - bgp
+                  - spb-mgmt
+                  - import
+              route_map:
+                description:
+                  - Name of the route map that selects the routes. Every route is announced when it is left out.
+                    M(ale.aos8.aos8_route_maps) creates it.
+                type: str
+              admin_state:
+                description:
+                  - Administrative state of the redistribution. A new one is enabled.
+                type: str
+                choices:
+                  - enable
+                  - disable
           bfd:
             description:
               - BFD for OSPF. It must also be enabled on the switch and on the interfaces.
@@ -215,7 +316,8 @@ options:
   running_config:
     description:
       - Text to convert into structured data. Only used with O(state=parsed).
-      - Give the output of C(show configuration snapshot ospf) from the switch.
+      - Give the output of C(show configuration snapshot ospf) from the switch, and the one of C(show configuration
+        snapshot ip-routing) for O(config.router_id) and O(config.redistribute).
     type: str
   state:
     description:
@@ -224,9 +326,10 @@ options:
         given.
       - C(replaced) makes each given entry match the task exactly. Attributes that are left out go back
         to their default value.
-      - C(overridden) makes the whole resource match the task. Entries found on the switch that are
-        not in the task are removed.
-      - C(deleted) removes the given entries. Without O(config), every entry of this resource is removed.
+      - C(overridden) makes the VRFs of the task match it. Their entries that are not in the task are
+        removed.
+      - C(deleted) removes the given entries. Without O(config), the OSPF configuration of the default
+        VRF is removed.
       - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing
         is changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
@@ -462,6 +565,91 @@ EXAMPLES = r"""
 # ip ospf area 0.0.0.3 type normal
 # ip ospf spf-timer delay 5 hold 10
 # ip ospf bfd-state disable
+
+- name: Set the router IDs
+  ale.aos8.aos8_ospfv2:
+    config:
+      router_id: 10.255.1.8
+      vrfs:
+        - vrf: RED
+          router_id: 10.255.1.9
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip router router-id 10.255.1.8
+# vrf RED ip router router-id 10.255.1.9
+
+- name: Announce the static routes, and the routes that a VRF imports
+  ale.aos8.aos8_ospfv2:
+    config:
+      redistribute:
+        - protocol: static
+          route_map: R1
+          admin_state: enable
+      vrfs:
+        - vrf: RED
+          redistribute:
+            - protocol: import
+              admin_state: enable
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip redist static into ospf route-map "R1" admin-state enable
+# vrf RED ip redist import into ospf all-routes admin-state enable
+
+- name: Remove one redistribution
+  ale.aos8.aos8_ospfv2:
+    config:
+      redistribute:
+        - protocol: static
+          route_map: R1
+    state: deleted
+
+# Commands sent to the switch
+# ---------------------------
+# no ip redist static into ospf route-map "R1"
+
+- name: Announce no route of another protocol
+  ale.aos8.aos8_ospfv2:
+    config:
+      redistribute: []
+      vrfs:
+        - vrf: RED
+          redistribute: []
+    state: overridden
+
+# Commands sent to the switch (other entries found on the switch are removed in the same way)
+# -------------------------------------------------------------------------------------------
+# no ip redist static into ospf all-routes
+# vrf RED no ip redist import into ospf route-map "R1"
+
+- name: Remove the default metric of a stub area
+  ale.aos8.aos8_ospfv2:
+    config:
+      areas:
+        - area_id: 0.0.0.7
+          type: stub
+          summary: disable
+          default_metric: false
+      vrfs:
+        - vrf: RED
+          areas:
+            - area_id: 0.0.0.8
+              type: nssa
+              default_metric: false
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# ip ospf area 0.0.0.7
+# ip ospf area 0.0.0.7 type stub
+# ip ospf area 0.0.0.7 summary disable
+# no ip ospf area 0.0.0.7 default-metric 0
+# vrf RED ip ospf area 0.0.0.8
+# vrf RED ip ospf area 0.0.0.8 type nssa
+# vrf RED no ip ospf area 0.0.0.8 default-metric 0
 
 - name: Remove the OSPF configuration of a VRF
   ale.aos8.aos8_ospfv2:
