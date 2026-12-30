@@ -14,3 +14,4 @@ vrf RED ip import evi 5000 all-routes
 vrf create BLUE
 ! IP Route Manager:
 vrf BLUE ip export to-all-vrfs route-map "R1"
+vrf BLUE ip route-pref import 100

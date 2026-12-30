@@ -20,10 +20,12 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.base 
 class VrfAddressFamily(Aos8ResourceBase):
     """The aos8_vrf_address_family config class
 
-    The configuration is a list of items: one for each export and one for each import.
+    The configuration is a list of items: one for each export, one for each import and
+    one for the distance.
     """
 
     RESOURCE = "vrf_address_family"
+    DISTANCE = 210
 
     def flatten(self, config):
         items = []
@@ -37,6 +39,11 @@ class VrfAddressFamily(Aos8ResourceBase):
                     text = " to-all-vrfs" if export.get("to_all_vrfs") else ""
                     text += self._routes(export)
                     items.append({"vrf_name": name, "kind": "export", "source": None, "text": text})
+                distance = family.get("distance")
+                if distance is not None:
+                    if not 1 <= distance <= 255:
+                        self._module.fail_json(msg="distance goes from 1 to 255")
+                    items.append({"vrf_name": name, "kind": "distance", "text": " %s" % distance})
                 for value in family.get("import") or []:
                     items.append(
                         {
@@ -75,16 +82,23 @@ class VrfAddressFamily(Aos8ResourceBase):
         return self.item_scope(want) == self.item_scope(have)
 
     def order(self, item):
-        return [None, "export", "import"].index(item["kind"])
+        return [None, "export", "distance", "import"].index(item["kind"])
 
     def _command(self, item, remove=""):
+        if item["kind"] == "distance":
+            return "%sip route-pref import" % vrf_prefix(item)
         source = " " + item["source"] if item["source"] else ""
         return "%s%sip %s%s" % (vrf_prefix(item), remove, item["kind"], source)
 
     def set_commands(self, want, have):
         if not want["kind"]:
             return []
+        if want["kind"] == "distance":
+            known = have or {"text": " %s" % self.DISTANCE}
+            return [self._command(want) + want["text"]] if want["text"] != known["text"] else []
         return (self.delete_commands(have) if have else []) + [self._command(want) + want["text"]]
 
     def delete_commands(self, have):
+        if have["kind"] == "distance":
+            return self.set_commands(dict(have, text=" %s" % self.DISTANCE), have)
         return [self._command(have, "no ")] if have["kind"] else []

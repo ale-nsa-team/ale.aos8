@@ -30,7 +30,8 @@ notes:
     is set to C(false). Saving needs C(ansible_command_timeout) to be 60 seconds or more.
   - The VRF must exist. M(ale.aos8.aos8_vrf) creates it.
   - AOS cannot change an import or an export. The module removes it and creates it again.
-  - The route maps must exist, in the VRF that imports or exports the routes.
+  - The route maps must exist, in the VRF that imports or exports the routes. M(ale.aos8.aos8_route_maps)
+    creates them.
 options:
   config:
     description:
@@ -56,6 +57,12 @@ options:
             choices:
               - ipv4
             default: ipv4
+          distance:
+            description:
+              - Preference of the imported routes, from 1 to 255. The route with the lowest preference
+                is used. The default value is V(210). It applies to every imported route of the VRF,
+                and to no other route.
+            type: int
           export:
             description:
               - The routes that the VRF exports. A VRF has one export.
@@ -105,11 +112,11 @@ options:
       - C(merged) adds the given configuration to the switch and changes only the attributes that are
         given.
       - C(replaced) makes each given VRF match the task exactly. Its other imports, and its export when
-        it is left out, are removed.
+        it is left out, are removed. The distance goes back to its default value when it is left out.
       - C(overridden) does the same, and removes the imports and the exports of the VRFs that are not
         in the task.
-      - C(deleted) removes the imports and the export of the given VRFs. Without O(config), this is
-        done for every VRF.
+      - C(deleted) removes the imports and the export of the given VRFs, and puts the distance back
+        to its default value. Without O(config), this is done for every VRF.
       - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing
         is changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
@@ -189,6 +196,19 @@ EXAMPLES = r"""
 # vrf RED no ip export
 # vrf RED ip export to-all-vrfs route-map R1
 
+- name: Prefer the imported routes to the ones of OSPF
+  ale.aos8.aos8_vrf_address_family:
+    config:
+      - name: BLUE
+        address_families:
+          - afi: ipv4
+            distance: 100
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# vrf BLUE ip route-pref import 100
+
 - name: Read the imports and the exports from the switch
   ale.aos8.aos8_vrf_address_family:
     state: gathered
@@ -207,6 +227,7 @@ EXAMPLES = r"""
 # -------------------------------------------------------------------------------------------
 # vrf BLUE no ip import evi 5000
 # vrf BLUE no ip import isid 1500
+# vrf BLUE ip route-pref import 210
 
 - name: Keep only this configuration, in every VRF
   ale.aos8.aos8_vrf_address_family:

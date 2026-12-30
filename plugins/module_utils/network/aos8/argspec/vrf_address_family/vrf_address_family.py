@@ -26,6 +26,7 @@ class VrfAddressFamilyArgs(object):  # pylint: disable=R0903
                     "elements": "dict",
                     "options": {
                         "afi": {"type": "str", "choices": ["ipv4"], "default": "ipv4"},
+                        "distance": {"type": "int"},
                         "export": {
                             "type": "dict",
                             "options": {

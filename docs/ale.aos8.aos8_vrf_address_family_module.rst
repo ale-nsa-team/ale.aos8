@@ -39,6 +39,10 @@ Parameters
      - str
      - ``ipv4`` (default)
      - Address family.
+   * - – – ``distance``
+     - int
+     -
+     - Preference of the imported routes, from 1 to 255. The route with the lowest preference is used. The default value is ``210``. It applies to every imported route of the VRF, and to no other route.
    * - – – ``export``
      - dict
      -
@@ -82,7 +86,7 @@ Parameters
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given VRF match the task exactly. Its other imports, and its export when it is left out, are removed. ``overridden`` does the same, and removes the imports and the exports of the VRFs that are not in the task. ``deleted`` removes the imports and the export of the given VRFs. Without ``config``, this is done for every VRF. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given VRF match the task exactly. Its other imports, and its export when it is left out, are removed. The distance goes back to its default value when it is left out. ``overridden`` does the same, and removes the imports and the exports of the VRFs that are not in the task. ``deleted`` removes the imports and the export of the given VRFs, and puts the distance back to its default value. Without ``config``, this is done for every VRF. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
@@ -92,7 +96,7 @@ Notes
 - After a change, the configuration is saved to flash with ``write memory flash-synchro``, unless ``ansible_aos_write_memory_flash`` is set to ``false``. Saving needs ``ansible_command_timeout`` to be 60 seconds or more.
 - The VRF must exist. ``ale.aos8.aos8_vrf`` creates it.
 - AOS cannot change an import or an export. The module removes it and creates it again.
-- The route maps must exist, in the VRF that imports or exports the routes.
+- The route maps must exist, in the VRF that imports or exports the routes. ``ale.aos8.aos8_route_maps`` creates them.
 
 Examples
 --------
@@ -159,6 +163,19 @@ Examples
     # vrf RED no ip export
     # vrf RED ip export to-all-vrfs route-map R1
 
+    - name: Prefer the imported routes to the ones of OSPF
+      ale.aos8.aos8_vrf_address_family:
+        config:
+          - name: BLUE
+            address_families:
+              - afi: ipv4
+                distance: 100
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf BLUE ip route-pref import 100
+
     - name: Read the imports and the exports from the switch
       ale.aos8.aos8_vrf_address_family:
         state: gathered
@@ -177,6 +194,7 @@ Examples
     # -------------------------------------------------------------------------------------------
     # vrf BLUE no ip import evi 5000
     # vrf BLUE no ip import isid 1500
+    # vrf BLUE ip route-pref import 210
 
     - name: Keep only this configuration, in every VRF
       ale.aos8.aos8_vrf_address_family:

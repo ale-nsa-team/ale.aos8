@@ -172,6 +172,61 @@
           - result is not changed
           - result.commands == []
         fail_msg: '{{ result | to_json }}'
+    - name: Prefer the imported routes to the ones of OSPF
+      ale.aos8.aos8_vrf_address_family:
+        config:
+          - name: BLUE
+            address_families:
+              - afi: ipv4
+                distance: 100
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE ip route-pref import 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf BLUE ip route-pref import 100'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Prefer the imported routes to the ones of OSPF (run again: nothing changes)'
+      ale.aos8.aos8_vrf_address_family:
+        config:
+          - name: BLUE
+            address_families:
+              - afi: ipv4
+                distance: 100
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a distance that AOS does not have
+      ale.aos8.aos8_vrf_address_family:
+        config:
+          - name: BLUE
+            address_families:
+              - afi: ipv4
+                distance: 256
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('from 1 to 255')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
     - name: Remove the export in check mode
       ale.aos8.aos8_vrf_address_family:
         config:
@@ -240,6 +295,7 @@
           - result is changed
           - '''vrf BLUE no ip import evi 5000'' in result.commands'
           - '''vrf BLUE no ip import isid 1500'' in result.commands'
+          - '''vrf BLUE ip route-pref import 210'' in result.commands'
         fail_msg: '{{ result | to_json }}'
     - name: Read the configuration of the switch
       ansible.netcommon.cli_command:
@@ -251,6 +307,7 @@
           - '''vrf BLUE ip import vrf RED all-routes'' in cli.stdout_lines | map(''trim'')'
           - '''ip import vrf RED all-routes'' in cli.stdout_lines | map(''trim'')'
           - cli.stdout is not search('BLUE ip import (evi|isid)')
+          - cli.stdout is not search('route-pref')
         fail_msg: '{{ cli.stdout }}'
     - name: 'Make a VRF match the task exactly (its other imports are removed) (run again: nothing changes)'
       ale.aos8.aos8_vrf_address_family:

@@ -43,4 +43,7 @@ class VrfAddressFamilyFacts(Aos8FactsBase):
                 family.setdefault("import", []).append(
                     dict(value, **{entry["type"]: entry["source"]})
                 )
+        for entry in self.matches(r"ip route-pref import (?P<distance>\d+)", data):
+            family = vrfs.setdefault(entry.get("vrf_name", "default"), {"afi": "ipv4"})
+            family["distance"] = int(entry["distance"])
         return [{"name": name, "address_families": [family]} for name, family in vrfs.items()]

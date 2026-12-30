@@ -28,7 +28,7 @@ class TestAos8VrfAddressFamilyModule(TestAos8ResourceModule):
                 export=dict(to_all_vrfs=False),
                 **{"import": [dict(vrf="default"), dict(evi=5000)]}
             ),
-            self.vrf("BLUE", export=dict(to_all_vrfs=True, route_map="R1")),
+            self.vrf("BLUE", distance=100, export=dict(to_all_vrfs=True, route_map="R1")),
         ]
 
     def test_gathered(self):
@@ -50,6 +50,7 @@ class TestAos8VrfAddressFamilyModule(TestAos8ResourceModule):
                 "vrf RED no ip import vrf default",
                 "vrf RED no ip export",
                 "vrf BLUE no ip export",
+                "vrf BLUE ip route-pref import 210",
                 "vrf RED no ip import evi 5000",
                 "vrf RED ip import evi 5000 route-map R1",
             ],
@@ -58,4 +59,4 @@ class TestAos8VrfAddressFamilyModule(TestAos8ResourceModule):
 
     def test_deleted(self):
         self.run_module(state="deleted", config=[dict(name="GREEN")], commands=[])
-        self.assertEqual(len(self.run_module(changed=True, state="deleted")["commands"]), 6)
+        self.assertEqual(len(self.run_module(changed=True, state="deleted")["commands"]), 7)
