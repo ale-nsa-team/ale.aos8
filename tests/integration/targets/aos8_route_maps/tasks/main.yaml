@@ -1,0 +1,776 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip route-map "DC-TO-WAN"
+    - no ip route-map "ALL"
+    - no ip access-list "DC-SUBNETS"
+    - no ip access-list "ROUTERS"
+    - no ipv6 access-list "DC-V6"
+    - no ipv6 access-list "ROUTERS6"
+    - no ip interface "val 31"
+    - no ipv6 interface "v6_31"
+    - no vlan 31
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vlan 31 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+    - ipv6 interface "v6_31" vlan 31
+    - ip access-list "DC-SUBNETS"
+    - ip access-list "DC-SUBNETS" address 10.100.0.0/16 action permit redist-control no-subnets
+    - ipv6 access-list "DC-V6"
+    - ip access-list "ROUTERS"
+    - ip access-list "ROUTERS" address 10.31.0.0/24 action permit redist-control all-subnets
+    - ipv6 access-list "ROUTERS6"
+    - ipv6 access-list "ROUTERS6" address fe80::/64 action permit redist-control all-subnets
+    - vrf RED ip access-list "DC-SUBNETS"
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Announce the server networks to the campus with a metric
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+                set:
+                  metric:
+                    value: 10
+                    effect: replace
+          - vrf: RED
+            route_map: BL-EXPORT
+            entries:
+              - sequence: 10
+                action: deny
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+              - sequence: 20
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip route-map "DC-TO-WAN" sequence-number 10 action permit', 'ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "DC-SUBNETS"', 'ip route-map "DC-TO-WAN" sequence-number
+            10 set metric 10 effect replace', 'vrf RED ip route-map "BL-EXPORT" sequence-number 10 action deny', 'vrf RED ip route-map "BL-EXPORT" sequence-number 10 match ip-address "DC-SUBNETS"', 'vrf
+            RED ip route-map "BL-EXPORT" sequence-number 20 action permit']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 action permit'' in cli.stdout_lines | map(''trim'')'
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "DC-SUBNETS"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 set metric 10 effect replace'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 10 action deny'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 20 action permit'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce the server networks to the campus with a metric (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+                set:
+                  metric:
+                    value: 10
+                    effect: replace
+          - vrf: RED
+            route_map: BL-EXPORT
+            entries:
+              - sequence: 10
+                action: deny
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+              - sequence: 20
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the metric (the other lines stay)
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                set:
+                  metric:
+                    value: 100
+                  tag: 7
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip route-map "DC-TO-WAN" sequence-number 10 set metric 100 effect replace', 'ip route-map "DC-TO-WAN" sequence-number 10 set tag 7']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "DC-SUBNETS"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 set metric 100 effect replace'' in cli.stdout_lines | map(''trim'')'
+          - '''ip route-map "DC-TO-WAN" sequence-number 10 set tag 7'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the metric (the other lines stay) (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                set:
+                  metric:
+                    value: 100
+                  tag: 7
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a sequence in check mode
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: RED
+            route_map: BL-EXPORT
+            entries:
+              - sequence: 20
+        state: deleted
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip route-map "BL-EXPORT" sequence-number 20']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 20 action permit'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give the metric 0
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                set:
+                  metric:
+                    value: 0
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('cannot be 0')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a prefix list that does not exist
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 10
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - NOLIST
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('NOLIST')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('NOLIST')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the route maps from the switch
+      ale.aos8.aos8_route_maps:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 2
+          - '{''vrf'': ''RED'', ''route_map'': ''BL-EXPORT'', ''entries'': [{''sequence'': 10, ''action'': ''deny'', ''match'': {''ip'': {''address'': {''prefix_lists'': [''DC-SUBNETS'']}}}}, {''sequence'':
+            20, ''action'': ''permit''}]} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a route map match the task exactly
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 20
+                action: permit
+                match:
+                  source_protocol:
+                    - bgp
+                  ip:
+                    address:
+                      prefixes:
+                        - prefix: 10.4.0.0/16
+                          le: 32
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip route-map "DC-TO-WAN" sequence-number 20 action permit', 'ip route-map "DC-TO-WAN" sequence-number 20 match ip-address 10.4.0.0/16 redist-control all-subnets permit',
+            'ip route-map "DC-TO-WAN" sequence-number 20 match protocol bgp', 'no ip route-map "DC-TO-WAN" sequence-number 10']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip route-map "DC-TO-WAN" sequence-number 20 match protocol bgp'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 10 action deny'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"DC-TO-WAN" sequence-number 10')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a route map match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: DC-TO-WAN
+            entries:
+              - sequence: 20
+                action: permit
+                match:
+                  source_protocol:
+                    - bgp
+                  ip:
+                    address:
+                      prefixes:
+                        - prefix: 10.4.0.0/16
+                          le: 32
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use every match and set option
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: ALL
+            entries:
+              - sequence: 30
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+                      prefixes:
+                        - prefix: 10.1.0.0/16
+                          action: permit
+                        - prefix: 10.2.0.0/16
+                          action: deny
+                          le: 32
+                        - prefix: 10.3.0.0/16
+                          aggregate: true
+                    next_hop:
+                      prefix_lists:
+                        - ROUTERS
+                      prefixes:
+                        - prefix: 10.31.0.0/24
+                          action: permit
+                        - prefix: 10.31.0.9/32
+                          action: deny
+                  ipv6:
+                    address:
+                      prefix_lists:
+                        - DC-V6
+                      prefixes:
+                        - prefix: 2001:db8:1::/48
+                          action: permit
+                          aggregate: false
+                        - prefix: 2001:db8:2::/48
+                          action: deny
+                          le: 128
+                    next_hop:
+                      prefix_lists:
+                        - ROUTERS6
+                      prefixes:
+                        - prefix: fe80::/64
+                          action: permit
+                        - prefix: fe80::9/128
+                          action: deny
+                  interfaces:
+                    - val 31
+                  ipv6_interfaces:
+                    - v6_31
+                  metrics:
+                    - value: 20
+                      deviation: 5
+                    - value: 40
+                  route_types:
+                    - internal
+                    - type-1
+                    - level-1
+                    - level-2
+                  source_protocol:
+                    - local
+                    - static
+                    - rip
+                    - ospf
+                    - isis
+                    - bgp
+                  tags:
+                    - 4
+                    - 5
+                  route_names:
+                    - ROUTE 1
+                    - ROUTE2
+                set:
+                  metric:
+                    value: 30
+                    effect: add
+                  metric_type: type-2
+                  tag: 23
+                  community:
+                    number:
+                      - 65000:100
+                  local_preference: 200
+                  level: level-1-2
+                  ip:
+                    next_hop:
+                      address: 10.31.0.9
+                  ipv6:
+                    next_hop:
+                      address: 2001:db8::9
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip route-map "ALL" sequence-number 30 action permit', 'ip route-map "ALL" sequence-number 30 match ip-address "DC-SUBNETS"', 'ip route-map "ALL" sequence-number 30 match
+            ip-address 10.1.0.0/16 redist-control no-subnets permit', 'ip route-map "ALL" sequence-number 30 match ip-address 10.2.0.0/16 redist-control all-subnets deny', 'ip route-map "ALL" sequence-number
+            30 match ip-address 10.3.0.0/16 redist-control aggregate permit', 'ip route-map "ALL" sequence-number 30 match ip-nexthop 10.31.0.0/24 permit', 'ip route-map "ALL" sequence-number 30 match ip-nexthop
+            10.31.0.9/32 deny', 'ip route-map "ALL" sequence-number 30 match ip-nexthop "ROUTERS"', 'ip route-map "ALL" sequence-number 30 match ipv6-address "DC-V6"', 'ip route-map "ALL" sequence-number
+            30 match ipv6-address 2001:db8:1::/48 redist-control no-subnets permit', 'ip route-map "ALL" sequence-number 30 match ipv6-address 2001:db8:2::/48 redist-control all-subnets deny', 'ip route-map
+            "ALL" sequence-number 30 match ipv6-nexthop fe80::/64 permit', 'ip route-map "ALL" sequence-number 30 match ipv6-nexthop fe80::9/128 deny', 'ip route-map "ALL" sequence-number 30 match ipv6-nexthop
+            "ROUTERS6"', 'ip route-map "ALL" sequence-number 30 match ipv4-interface "val 31"', 'ip route-map "ALL" sequence-number 30 match ipv6-interface "v6_31"', 'ip route-map "ALL" sequence-number
+            30 match metric 20 deviation 5', 'ip route-map "ALL" sequence-number 30 match metric 40 deviation 0', 'ip route-map "ALL" sequence-number 30 match route-type internal', 'ip route-map "ALL" sequence-number
+            30 match route-type external type1', 'ip route-map "ALL" sequence-number 30 match route-type level1', 'ip route-map "ALL" sequence-number 30 match route-type level2', 'ip route-map "ALL" sequence-number
+            30 match protocol local', 'ip route-map "ALL" sequence-number 30 match protocol static', 'ip route-map "ALL" sequence-number 30 match protocol rip', 'ip route-map "ALL" sequence-number 30 match
+            protocol ospf', 'ip route-map "ALL" sequence-number 30 match protocol isis', 'ip route-map "ALL" sequence-number 30 match protocol bgp', 'ip route-map "ALL" sequence-number 30 match tag 4',
+            'ip route-map "ALL" sequence-number 30 match tag 5', 'ip route-map "ALL" sequence-number 30 match name "ROUTE 1"', 'ip route-map "ALL" sequence-number 30 match name "ROUTE2"', 'ip route-map
+            "ALL" sequence-number 30 set metric 30 effect add', 'ip route-map "ALL" sequence-number 30 set metric-type external type2', 'ip route-map "ALL" sequence-number 30 set tag 23', 'ip route-map
+            "ALL" sequence-number 30 set community "65000:100"', 'ip route-map "ALL" sequence-number 30 set local-preference 200', 'ip route-map "ALL" sequence-number 30 set level level1-2', 'ip route-map
+            "ALL" sequence-number 30 set ip-nexthop 10.31.0.9', 'ip route-map "ALL" sequence-number 30 set ipv6-nexthop 2001:db8::9']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Use every match and set option (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: ALL
+            entries:
+              - sequence: 30
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+                      prefixes:
+                        - prefix: 10.1.0.0/16
+                          action: permit
+                        - prefix: 10.2.0.0/16
+                          action: deny
+                          le: 32
+                        - prefix: 10.3.0.0/16
+                          aggregate: true
+                    next_hop:
+                      prefix_lists:
+                        - ROUTERS
+                      prefixes:
+                        - prefix: 10.31.0.0/24
+                          action: permit
+                        - prefix: 10.31.0.9/32
+                          action: deny
+                  ipv6:
+                    address:
+                      prefix_lists:
+                        - DC-V6
+                      prefixes:
+                        - prefix: 2001:db8:1::/48
+                          action: permit
+                          aggregate: false
+                        - prefix: 2001:db8:2::/48
+                          action: deny
+                          le: 128
+                    next_hop:
+                      prefix_lists:
+                        - ROUTERS6
+                      prefixes:
+                        - prefix: fe80::/64
+                          action: permit
+                        - prefix: fe80::9/128
+                          action: deny
+                  interfaces:
+                    - val 31
+                  ipv6_interfaces:
+                    - v6_31
+                  metrics:
+                    - value: 20
+                      deviation: 5
+                    - value: 40
+                  route_types:
+                    - internal
+                    - type-1
+                    - level-1
+                    - level-2
+                  source_protocol:
+                    - local
+                    - static
+                    - rip
+                    - ospf
+                    - isis
+                    - bgp
+                  tags:
+                    - 4
+                    - 5
+                  route_names:
+                    - ROUTE 1
+                    - ROUTE2
+                set:
+                  metric:
+                    value: 30
+                    effect: add
+                  metric_type: type-2
+                  tag: 23
+                  community:
+                    number:
+                      - 65000:100
+                  local_preference: 200
+                  level: level-1-2
+                  ip:
+                    next_hop:
+                      address: 10.31.0.9
+                  ipv6:
+                    next_hop:
+                      address: 2001:db8::9
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use the other values
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: ALL
+            entries:
+              - sequence: 40
+                action: permit
+                match:
+                  route_types:
+                    - external
+                    - type-2
+                set:
+                  metric:
+                    value: 3
+                    effect: subtract
+                  metric_type: internal
+                  level: level-1
+              - sequence: 41
+                set:
+                  metric:
+                    value: 3
+                    effect: none
+                  metric_type: external
+                  level: level-2
+              - sequence: 42
+                set:
+                  metric_type: type-1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''ip route-map "ALL" sequence-number 40 match route-type external type2'' in result.commands'
+          - '''ip route-map "ALL" sequence-number 40 set metric 3 effect subtract'' in result.commands'
+          - '''ip route-map "ALL" sequence-number 41 set metric-type external'' in result.commands'
+          - '''ip route-map "ALL" sequence-number 42 set metric-type external type1'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Use the other values (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - route_map: ALL
+            entries:
+              - sequence: 40
+                action: permit
+                match:
+                  route_types:
+                    - external
+                    - type-2
+                set:
+                  metric:
+                    value: 3
+                    effect: subtract
+                  metric_type: internal
+                  level: level-1
+              - sequence: 41
+                set:
+                  metric:
+                    value: 3
+                    effect: none
+                  metric_type: external
+                  level: level-2
+              - sequence: 42
+                set:
+                  metric_type: type-1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only this route map, in every VRF
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: RED
+            route_map: BL-EXPORT
+            entries:
+              - sequence: 10
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 10 action permit'' in result.commands'
+          - '''vrf RED no ip route-map "BL-EXPORT" sequence-number 20'' in result.commands'
+          - '''no ip route-map "DC-TO-WAN"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 10 action permit'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip route-map "BL-EXPORT" sequence-number 10 match ip-address "DC-SUBNETS"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('DC-TO-WAN')
+          - cli.stdout is not search('sequence-number 20')
+          - cli.stdout is not search('"ALL"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only this route map, in every VRF (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: RED
+            route_map: BL-EXPORT
+            entries:
+              - sequence: 10
+                action: permit
+                match:
+                  ip:
+                    address:
+                      prefix_lists:
+                        - DC-SUBNETS
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: default
+            route_map: STATIC
+            entries:
+              - sequence: 10
+                match:
+                  source_protocol:
+                    - static
+                  tags:
+                    - 100
+                set:
+                  metric_type: type-1
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip route-map "STATIC" sequence-number 10 action permit', 'ip route-map "STATIC" sequence-number 10 match protocol static', 'ip route-map "STATIC" sequence-number 10 match
+            tag 100', 'ip route-map "STATIC" sequence-number 10 set metric-type external type1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_route_maps:
+        running_config: |
+          ip route-map "DC-TO-WAN" sequence-number 10 action permit
+          ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "DC-SUBNETS"
+          ip route-map "DC-TO-WAN" sequence-number 10 set metric 10 effect replace
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''route_map'': ''DC-TO-WAN'', ''entries'': [{''sequence'': 10, ''action'': ''permit'', ''match'': {''ip'': {''address'': {''prefix_lists'': [''DC-SUBNETS'']}}}, ''set'':
+            {''metric'': {''value'': 10, ''effect'': ''replace''}}}]}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a route map
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: RED
+            route_map: BL-EXPORT
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip route-map "BL-EXPORT"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('BL-EXPORT')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a route map (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        config:
+          - vrf: RED
+            route_map: BL-EXPORT
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip route-map "DC-TO-WAN" sequence-number 10 action permit
+      ansible.netcommon.cli_command:
+        command: ip route-map "DC-TO-WAN" sequence-number 10 action permit
+      changed_when: false
+    - name: Prepare the case - ip route-map "DC-TO-WAN" sequence-number 20 action deny
+      ansible.netcommon.cli_command:
+        command: ip route-map "DC-TO-WAN" sequence-number 20 action deny
+      changed_when: false
+    - name: Remove every route map
+      ale.aos8.aos8_route_maps:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip route-map "DC-TO-WAN"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip route-map')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every route map (run again: nothing changes)'
+      ale.aos8.aos8_route_maps:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip route-map "DC-TO-WAN"
+        - no ip route-map "ALL"
+        - no ip access-list "DC-SUBNETS"
+        - no ip access-list "ROUTERS"
+        - no ipv6 access-list "DC-V6"
+        - no ipv6 access-list "ROUTERS6"
+        - no ip interface "val 31"
+        - no ipv6 interface "v6_31"
+        - no vlan 31
+        - no vrf RED
+      changed_when: false
+      failed_when: false

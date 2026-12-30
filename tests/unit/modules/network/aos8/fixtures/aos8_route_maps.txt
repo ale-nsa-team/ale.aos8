@@ -1,0 +1,50 @@
+! IP Route Manager:
+ip access-list "CAMPUS"
+ip route-map "ALL" sequence-number 30 action permit
+ip route-map "ALL" sequence-number 30 match ip-address "DC-SUBNETS"
+ip route-map "ALL" sequence-number 30 match ip-address 10.1.0.0/16 redist-control no-subnets permit
+ip route-map "ALL" sequence-number 30 match ip-address 10.2.0.0/16 redist-control all-subnets deny
+ip route-map "ALL" sequence-number 30 match ip-address 10.3.0.0/16 redist-control aggregate permit
+ip route-map "ALL" sequence-number 30 match ip-nexthop 10.31.0.0/24 permit
+ip route-map "ALL" sequence-number 30 match ip-nexthop 10.31.0.9/32 deny
+ip route-map "ALL" sequence-number 30 match ip-nexthop "ROUTERS"
+ip route-map "ALL" sequence-number 30 match ipv6-address "DC-V6"
+ip route-map "ALL" sequence-number 30 match ipv6-address 2001:db8:1::/48 redist-control  no-subnets permit
+ip route-map "ALL" sequence-number 30 match ipv6-address 2001:db8:2::/48 redist-control all-subnets deny
+ip route-map "ALL" sequence-number 30 match ipv6-nexthop fe80::/64 permit
+ip route-map "ALL" sequence-number 30 match ipv6-nexthop fe80::9/128 deny
+ip route-map "ALL" sequence-number 30 match ipv6-nexthop "ROUTERS6"
+ip route-map "ALL" sequence-number 30 match ipv4-interface "val 31"
+ip route-map "ALL" sequence-number 30 match ipv6-interface "v6_31"
+ip route-map "ALL" sequence-number 30 match metric 20 deviation 5
+ip route-map "ALL" sequence-number 30 match metric 40 deviation 0
+ip route-map "ALL" sequence-number 30 match route-type internal
+ip route-map "ALL" sequence-number 30 match route-type external type1
+ip route-map "ALL" sequence-number 30 match route-type level1
+ip route-map "ALL" sequence-number 30 match route-type level2
+ip route-map "ALL" sequence-number 30 match protocol local
+ip route-map "ALL" sequence-number 30 match protocol static
+ip route-map "ALL" sequence-number 30 match protocol rip
+ip route-map "ALL" sequence-number 30 match protocol ospf
+ip route-map "ALL" sequence-number 30 match protocol isis
+ip route-map "ALL" sequence-number 30 match protocol bgp
+ip route-map "ALL" sequence-number 30 match tag 4
+ip route-map "ALL" sequence-number 30 match tag 5
+ip route-map "ALL" sequence-number 30 match name "ROUTE 1"
+ip route-map "ALL" sequence-number 30 match name "ROUTE2"
+ip route-map "ALL" sequence-number 30 set metric 30 effect add
+ip route-map "ALL" sequence-number 30 set metric-type external type2
+ip route-map "ALL" sequence-number 30 set tag 23
+ip route-map "ALL" sequence-number 30 set community "65000:100"
+ip route-map "ALL" sequence-number 30 set local-preference 200
+ip route-map "ALL" sequence-number 30 set level level1-2
+ip route-map "ALL" sequence-number 30 set ip-nexthop 10.31.0.9
+ip route-map "ALL" sequence-number 30 set ipv6-nexthop 2001:db8::9
+ip route-map "ALL" sequence-number 40 action deny
+
+! VRF:
+vrf create NORTH
+! IP Route Manager:
+vrf NORTH ip route-map "DC-TO-WAN" sequence-number 10 action permit
+vrf NORTH ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "DC-SUBNETS"
+vrf NORTH ip route-map "DC-TO-WAN" sequence-number 10 set metric 10 effect replace

@@ -1,0 +1,16 @@
+! IP Route Manager:
+ip router router-id 1.1.1.20
+ip access-list "EMPTY"
+ip access-list "CAMPUS"
+ip access-list "CAMPUS" address 172.16.0.0/12 action permit redist-control all-subnets
+ip access-list "CAMPUS" address 172.20.0.0/16 action deny redist-control no-subnets
+ip route-map "DC-TO-WAN" sequence-number 10 action permit
+ip route-map "DC-TO-WAN" sequence-number 10 match ip-address "CAMPUS"
+
+! VRF:
+vrf create NORTH
+! IP Route Manager:
+vrf NORTH ip access-list "CAMPUS"
+vrf NORTH ip access-list "CAMPUS" address 10.0.0.0/8 action permit redist-control aggregate
+vrf NORTH ipv6 access-list "V6"
+vrf NORTH ipv6 access-list "V6" address 2001:db8:1::/48 action permit redist-control  no-subnets
