@@ -122,8 +122,12 @@ Name | Description
 [ale.aos8.aos8_service_igmp_mld_proxy](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_igmp_mld_proxy_module.rst)|Resource module to configure the IGMP and MLD proxy of an EVPN service
 [ale.aos8.aos8_service_redist_source_vrf](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_redist_source_vrf_module.rst)|Resource module to configure the routes that a fabric service announces
 [ale.aos8.aos8_service_sap](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_sap_module.rst)|Resource module to configure service access points
+[ale.aos8.aos8_service_spb](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_spb_module.rst)|Resource module to configure SPB services
 [ale.aos8.aos8_service_vpls](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_vpls_module.rst)|Resource module to configure VPLS services
 [ale.aos8.aos8_service_vxlan](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_service_vxlan_module.rst)|Resource module to configure VXLAN services
+[ale.aos8.aos8_spb_global](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_spb_global_module.rst)|Resource module to configure the SPB backbone
+[ale.aos8.aos8_spb_interfaces](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_spb_interfaces_module.rst)|Resource module to configure the SPB interfaces
+[ale.aos8.aos8_spb_ipvpn](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_spb_ipvpn_module.rst)|Resource module to configure the L3 VPNs of SPB
 [ale.aos8.aos8_static_routes](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_static_routes_module.rst)|Resource module to configure IPv4 static routes
 [ale.aos8.aos8_switch_security](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_switch_security_module.rst)|Resource module to configure Authenticated Switch Access
 [ale.aos8.aos8_trap_managers](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_trap_managers_module.rst)|Resource module to configure SNMP trap stations
@@ -301,6 +305,98 @@ These tasks configure a leaf with one link to a spine, one port for a host, and 
 ```
 
 The access ports of an EVPN service need `evpn_ethernet_segment: enable`, and `vlan_xlation: enable` with it. The default value of both is `disable`. Without them the leaf may not announce the service to the other leaves. `aos8_service_sap` gives a warning when the Ethernet segment is missing.
+
+### Configuring an SPB switch
+
+These tasks configure an edge switch with two links to the fabric, one layer 2 service on a port, and one layer 3 VPN:
+
+```yaml
+---
+- name: Configure the SPB backbone, the same on every switch
+  ale.aos8.aos8_spb_global:
+    config:
+      admin_state: enable
+      control_bvlan: 4001
+      bvlans:
+        - bvlan_id: 4001
+          ect_id: 1
+        - bvlan_id: 4002
+          ect_id: 2
+    state: merged
+
+- name: Enable SPB on the links to the fabric
+  ale.aos8.aos8_spb_interfaces:
+    config:
+      - port: 1/1/1
+      - port: 1/1/2
+    state: merged
+
+- name: Create the services
+  ale.aos8.aos8_service_spb:
+    config:
+      - service_id: 100
+        isid: 10100
+        bvlan: 4001
+        description: cameras
+      - service_id: 500
+        isid: 10500
+        bvlan: 4002
+        description: VPN of the users
+    state: merged
+
+- name: Make the port of the cameras an access port
+  ale.aos8.aos8_service_access:
+    config:
+      - port: 1/1/7
+    state: merged
+
+- name: Connect the port to its service
+  ale.aos8.aos8_service_sap:
+    config:
+      - service_id: 100
+        port: 1/1/7
+        sap_id: "0"
+    state: merged
+
+- name: Create the VRF
+  ale.aos8.aos8_vrf:
+    config:
+      - vrf_name: USERS
+    state: merged
+
+- name: Give the VRF an address in the VPN, another one on each switch
+  ale.aos8.aos8_l3_interfaces:
+    config:
+      - name: vpn-users
+        vrf: USERS
+        address: 198.51.100.1
+        mask: 255.255.255.0
+        type: service
+        port_id: "500"
+    state: merged
+
+- name: Send the routes of the VRF and use the ones of the VPN
+  ale.aos8.aos8_vrf_address_family:
+    config:
+      - name: USERS
+        address_families:
+          - afi: ipv4
+            export: {}
+            import:
+              - isid: 10500
+    state: merged
+
+- name: Bind the VRF to the VPN
+  ale.aos8.aos8_spb_ipvpn:
+    config:
+      - isid: 10500
+        address_families:
+          - afi: ipv4
+            binds:
+              - vrf: USERS
+                gateway: 198.51.100.1
+    state: merged
+```
 
 ### Announcing the routes of the fabric to a router
 

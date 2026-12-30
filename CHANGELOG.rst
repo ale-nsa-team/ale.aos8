@@ -12,10 +12,12 @@ Release Summary
 
 This release adds the modules for an EVPN-VXLAN fabric: VRFs, IP interfaces,
 OSPF, BFD, BGP, link aggregates, services and anycast gateways. It also adds the
-modules for route maps, ports, LLDP, the switch log and IGMP snooping. They are
-validated against AOS 8.11.162.R01 and AOS 8.11.69.R02.
+modules for a Shortest Path Bridging (SPB) fabric: the backbone, its interfaces,
+the services and the layer 3 VPNs. Other new modules are for route maps, ports,
+LLDP, the switch log and IGMP snooping. They are validated against
+AOS 8.11.162.R01 and AOS 8.11.69.R02.
 
-The 15 main modules group the options of one protocol, as the resource modules of
+The 19 main modules group the options of one protocol, as the resource modules of
 the other network collections do. 65 more modules configure one setting or
 feature each, or read information from the switch. The modules that configure
 the switch have the states, check mode and ``--diff`` of the resource modules of
@@ -29,7 +31,9 @@ Major Changes
   ``aos8_lag_interfaces``, ``aos8_lacp_interfaces``,
   ``aos8_vrf_address_family``, ``aos8_evpn_global``, ``aos8_prefix_lists``,
   ``aos8_route_maps``, ``aos8_interfaces``, ``aos8_lldp_global``,
-  ``aos8_logging_global`` and ``aos8_igmp_snooping``. Use them for new playbooks.
+  ``aos8_logging_global``, ``aos8_igmp_snooping``, ``aos8_spb_global``,
+  ``aos8_spb_interfaces``, ``aos8_service_spb`` and ``aos8_spb_ipvpn``. Use them
+  for new playbooks.
 - Added 65 modules for one setting or feature each, such as
   ``aos8_ip_bgp_neighbor_remote_as``.
 
@@ -80,6 +84,10 @@ Main modules
 - aos8_lldp_global - Resource module to configure LLDP on the switch.
 - aos8_logging_global - Resource module to configure the switch log.
 - aos8_igmp_snooping - Resource module to configure IGMP snooping.
+- aos8_spb_global - Resource module to configure the SPB backbone.
+- aos8_spb_interfaces - Resource module to configure the SPB interfaces.
+- aos8_service_spb - Resource module to configure SPB services.
+- aos8_spb_ipvpn - Resource module to configure the L3 VPNs of SPB.
 
 Modules for one setting or feature
 
