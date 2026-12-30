@@ -158,6 +158,45 @@ class TestAos8BgpGlobalModule(TestAos8ResourceModule):
         result = self.run_module(changed=True, state="deleted", config=config)
         self.assertEqual([x for x in result["commands"] if not x.startswith("vrf RED ")], [])
 
+    def test_router_id(self):
+        self._data += """
+ip router router-id 1.1.1.20
+vrf RED ip router router-id 3.3.3.1
+vrf BLUE ip router router-id 4.4.4.1
+"""
+        red = dict(self.CONFIG["vrfs"][0], router_id="3.3.3.1")
+        config = dict(self.CONFIG, router_id="1.1.1.20", vrfs=[red])
+        self.assertEqual(self.run_module(state="gathered")["gathered"], config)
+        for state in ("merged", "replaced", "overridden"):
+            self.run_module(state=state, config=config, commands=[])
+            self.run_module(state=state, config=self.CONFIG, commands=[])
+        vrf = dict(vrf="RED", router_id="3.3.3.9")
+        commands = ["vrf RED ip router router-id 3.3.3.9"]
+        self.run_module(changed=True, config=dict(vrfs=[vrf]), commands=commands)
+        self.connection.edit_config.reset_mock()
+        commands = self.run_module(changed=True, state="deleted")["commands"]
+        self.assertEqual([line for line in commands if "router-id" in line], [])
+
+    def test_order_when_bgp_starts(self):
+        self._data = ""
+        vrf = dict(
+            vrf="RED",
+            router_id="3.3.3.1",
+            as_number="65001",
+            admin_state="enable",
+        )
+        commands = [
+            "vrf RED ip load bgp",
+            "vrf RED ip router router-id 3.3.3.1",
+            "vrf RED ip bgp autonomous-system 65001",
+            "vrf RED ip bgp admin-state enable",
+        ]
+        self.run_module(changed=True, config=dict(vrfs=[vrf]), commands=commands)
+
+    def test_router_id_that_is_not_valid(self):
+        for bad in ("10.1.1", "0.0.0.0", "300.1.1.1"):
+            self.run_module(failed=True, config=dict(router_id=bad))
+
     def test_deleted(self):
         commands = self.run_module(changed=True, state="deleted")["commands"]
         self.assertEqual(commands[0], "ip bgp admin-state disable")

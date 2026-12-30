@@ -135,6 +135,7 @@ Name | Description
 [ale.aos8.aos8_vlans](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_vlans_module.rst)|Resource module to configure VLANs
 [ale.aos8.aos8_vrf](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_vrf_module.rst)|Resource module to configure VRF instances
 [ale.aos8.aos8_vrf_address_family](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_vrf_address_family_module.rst)|Resource module to configure the import and export of routes of a VRF
+[ale.aos8.aos8_vrrp_interfaces](https://github.com/ale-nsa-team/ale.aos8/blob/master/docs/ale.aos8.aos8_vrrp_interfaces_module.rst)|Resource module to configure the VRRP virtual routers of IP interfaces
 
 <!--end collection content-->
 

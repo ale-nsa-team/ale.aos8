@@ -111,6 +111,10 @@ Parameters
      - str
      -
      - Name of the IP interface whose address is the source of the session. AOS chooses the interface when it is left out. Give the name and not the address, which AOS replaces by the name.
+   * - – ``router_id``
+     - str
+     -
+     - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and BGP. It does not change when it is left out. AOS has no command to remove it, so ``state=deleted`` keeps it.
    * - – ``vrfs``
      - list / elements=dict
      -
@@ -195,6 +199,10 @@ Parameters
      - str
      -
      - Name of the IP interface whose address is the source of the session. AOS chooses the interface when it is left out. Give the name and not the address, which AOS replaces by the name.
+   * - – – ``router_id``
+     - str
+     -
+     - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and BGP. It does not change when it is left out. AOS has no command to remove it, so ``state=deleted`` keeps it.
    * - – – ``vrf``
      - str / **required**
      -
@@ -202,11 +210,11 @@ Parameters
    * - ``running_config``
      - str
      -
-     - Text to convert into structured data. Only used with ``state=parsed``. Give the output of ``show configuration snapshot bgp`` from the switch.
+     - Text to convert into structured data. Only used with ``state=parsed``. Give the output of ``show configuration snapshot bgp`` from the switch, and of ``show configuration snapshot ip-routing`` for ``config.router_id``.
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BGP match the task exactly, in the VRFs of the task. Options that are left out go back to their default value, and neighbors that are not in the task are removed. ``overridden`` does the same, and removes the configuration of BGP from the VRFs that are not in the task. ``deleted`` disables BGP, removes the neighbors and puts every option back to its default value, in every VRF. With ``config``, only the given neighbors are removed, and the whole configuration of a VRF of ``config.vrfs`` that is given alone. ``gathered`` reads the configuration of every VRF from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BGP match the task exactly, in the VRFs of the task. Options that are left out go back to their default value, and neighbors that are not in the task are removed. ``overridden`` does the same, and removes the configuration of BGP from the VRFs that are not in the task. ``deleted`` disables BGP, removes the neighbors, and puts every option back to its default value, in every VRF. With ``config``, only the given neighbors are removed, and the whole configuration of a VRF of ``config.vrfs`` that is given alone. ``gathered`` reads the configuration of every VRF from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
@@ -336,6 +344,18 @@ Examples
     - name: Read the configuration of BGP from the switch
       ale.aos8.aos8_bgp_global:
         state: gathered
+
+    - name: Set the router ID of a VRF
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+              router_id: 10.33.0.1
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip router router-id 10.33.0.1
 
     - name: Make BGP match the task exactly in the default VRF
       ale.aos8.aos8_bgp_global:

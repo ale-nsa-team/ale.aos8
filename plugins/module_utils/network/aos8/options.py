@@ -16,7 +16,8 @@ class Option(object):
 
     default is the value that AOS does not show. An option without a default value has a
     removal command: "no <object> <keyword>", unless remove gives another form.
-    A flag is a keyword without a value.
+    A flag is a keyword without a value. AOS has it by default when shown_off is set, and
+    then shows only that it is removed.
     """
 
     def __init__(
@@ -29,10 +30,11 @@ class Option(object):
         quoted=False,
         remove=None,
         kind=str,
+        shown_off=False,
     ):
         self.name = name
         self.keyword = keyword
-        self.default = False if flag else default
+        self.default = shown_off if flag else default
         self.flag = flag
         # words of AOS for the values True and False
         self.words = words

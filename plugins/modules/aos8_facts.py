@@ -140,6 +140,7 @@ options:
       - vlans
       - vrf
       - vrf_address_family
+      - vrrp_interfaces
 """
 
 EXAMPLES = r"""

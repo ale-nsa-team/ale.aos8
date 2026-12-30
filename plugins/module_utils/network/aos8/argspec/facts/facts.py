@@ -109,6 +109,7 @@ class FactsArgs(object):  # pylint: disable=R0903
         "vlans",
         "vrf",
         "vrf_address_family",
+        "vrrp_interfaces",
     ]
 
     argument_spec = {

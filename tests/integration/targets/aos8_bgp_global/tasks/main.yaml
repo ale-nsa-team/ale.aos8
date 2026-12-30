@@ -399,6 +399,56 @@
           - 'result.gathered.vrfs == [{''vrf'': ''RED'', ''as_number'': ''65099'', ''admin_state'': ''enable'', ''neighbors'': [{''neighbor_address'': ''10.33.0.2'', ''remote_as'': ''65098'', ''admin_state'':
             ''enable''}]}]'
         fail_msg: '{{ result | to_json }}'
+    - name: Set the router ID of a VRF
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+              router_id: 10.33.0.1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip router router-id 10.33.0.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip router router-id 10.33.0.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the router ID of a VRF (run again: nothing changes)'
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+              router_id: 10.33.0.1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a router ID that is not valid
+      ale.aos8.aos8_bgp_global:
+        config:
+          router_id: 10.1.1
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('is not an IPv4 address')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
     - name: Make BGP match the task exactly in the default VRF
       ale.aos8.aos8_bgp_global:
         config:

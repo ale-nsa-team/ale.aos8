@@ -1,0 +1,17 @@
+! VRRP:
+ip vrrp priority 50 no preempt interval 200 version v3
+ip vrrp 11 interface "GW 101" priority 140 preempt interval 100 version v2
+ip vrrp 11 interface "GW 101" address 10.1.1.1
+ip vrrp 11 interface "GW 101" address 10.1.1.2
+ip vrrp 11 interface "GW 101" admin-state enable
+ip vrrp 12 interface "GW 101" priority 100 no preempt no accept interval 10 version v3
+ip vrrp 13 interface "GW-103" priority 255 preempt interval 100 version v2
+ip vrrp 13 interface "GW-103" address 10.1.3.5
+ip vrrp 13 interface "GW-103" admin-state enable
+
+! VRF:
+vrf create RED
+! VRRP:
+vrf RED ip vrrp 11 interface "red33" priority 100 preempt interval 100 version v2
+vrf RED ip vrrp 11 interface "red33" address 10.33.0.254
+vrf RED ip vrrp 11 interface "red33" admin-state enable

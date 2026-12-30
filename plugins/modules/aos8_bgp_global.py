@@ -40,6 +40,12 @@ options:
       - The configuration of BGP.
     type: dict
     suboptions:
+      router_id:
+        description:
+          - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and BGP.
+          - It does not change when it is left out. AOS has no command to remove it, so O(state=deleted)
+            keeps it.
+        type: str
       as_number:
         description:
           - Autonomous system number of the switch, as in V(65001), or in the dotted form, as in V(1.10).
@@ -159,6 +165,13 @@ options:
               - Name of the VRF.
             type: str
             required: true
+          router_id:
+            description:
+              - Router ID, written as an IPv4 address. AOS has one router ID in each VRF, for OSPF and
+                BGP.
+              - It does not change when it is left out. AOS has no command to remove it, so O(state=deleted)
+                keeps it.
+            type: str
           as_number:
             description:
               - Autonomous system number of the switch, as in V(65001), or in the dotted form, as in
@@ -271,7 +284,8 @@ options:
   running_config:
     description:
       - Text to convert into structured data. Only used with O(state=parsed).
-      - Give the output of C(show configuration snapshot bgp) from the switch.
+      - Give the output of C(show configuration snapshot bgp) from the switch, and of C(show configuration
+        snapshot ip-routing) for O(config.router_id).
     type: str
   state:
     description:
@@ -282,7 +296,7 @@ options:
         out go back to their default value, and neighbors that are not in the task are removed.
       - C(overridden) does the same, and removes the configuration of BGP from the VRFs that are not
         in the task.
-      - C(deleted) disables BGP, removes the neighbors and puts every option back to its default value,
+      - C(deleted) disables BGP, removes the neighbors, and puts every option back to its default value,
         in every VRF. With O(config), only the given neighbors are removed, and the whole configuration
         of a VRF of O(config.vrfs) that is given alone.
       - C(gathered) reads the configuration of every VRF from the switch and returns it as RV(gathered).
@@ -416,6 +430,18 @@ EXAMPLES = r"""
 - name: Read the configuration of BGP from the switch
   ale.aos8.aos8_bgp_global:
     state: gathered
+
+- name: Set the router ID of a VRF
+  ale.aos8.aos8_bgp_global:
+    config:
+      vrfs:
+        - vrf: RED
+          router_id: 10.33.0.1
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED ip router router-id 10.33.0.1
 
 - name: Make BGP match the task exactly in the default VRF
   ale.aos8.aos8_bgp_global:

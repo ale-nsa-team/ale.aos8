@@ -43,3 +43,60 @@ NEIGHBOR = (
 )
 ACTIVATE = Option("activate", "activate-evpn", flag=True)
 EVPN = Option("evpn", "address-family evpn", flag=True)
+
+
+class RouteMap(Option):
+    """The route map of a neighbor: AOS has the direction after the name."""
+
+    def __init__(self, name, direction):
+        super(RouteMap, self).__init__(name, "route-map")
+        self.direction = direction
+
+    def read(self, text, entry):
+        words = text.split()
+        if words[:1] == ["route-map"] and words[-1] == self.direction:
+            entry[self.name] = " ".join(words[1:-1]).strip('"')
+
+    def command(self, line, value):
+        if value is None:
+            return super(RouteMap, self).command(line, None) + " " + self.direction
+        return '%s route-map "%s" %s' % (line, value, self.direction)
+
+
+def policy_list(name, keyword):
+    return Option(name, keyword, quoted=True, remove="{line} {keyword} none")
+
+
+# the values of the dampening and their default values
+DAMPENING = (
+    ("half_life", 300),
+    ("reuse", 200),
+    ("suppress", 300),
+    ("max_suppress_time", 1800),
+)
+# the options of the IPv4 address family
+ROUTE = (
+    Option("community", "community", default="none"),
+    Option("local_preference", "local-preference", default=0, kind=int),
+    Option("metric", "metric", default=0, kind=int),
+    Option("admin_state", "admin-state", default="disable"),
+)
+AGGREGATE = (
+    Option("as_set", "as-set", flag=True),
+    Option("summary_only", "summary-only", flag=True),
+) + ROUTE
+IPV4_NEIGHBOR = (
+    Option("activate", "activate-ipv4", flag=True, shown_off=True),
+    Option("allowas_in", "allow-as-in", kind=int),
+    Option("maximum_prefix", "maximum-prefix", default=5000, kind=int),
+    Option("next_hop_self", "next-hop-self", flag=True),
+    Option("remove_private_as", "remove-private-as", flag=True),
+    Option("soft_reconfiguration", "soft-reconfiguration", flag=True, shown_off=True),
+    policy_list("filter_list_inbound", "in-aspathlist"),
+    policy_list("filter_list_outbound", "out-aspathlist"),
+    policy_list("prefix_list_inbound", "in-prefixlist"),
+    policy_list("prefix_list_outbound", "out-prefixlist"),
+    RouteMap("route_map_inbound", "in"),
+    RouteMap("route_map_outbound", "out"),
+    Option("default_originate", "default-originate", flag=True),
+)

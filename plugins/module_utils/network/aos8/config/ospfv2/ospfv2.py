@@ -10,16 +10,19 @@ __metaclass__ = type
 The aos8_ospfv2 config class
 """
 
-import re
-
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.base import (
     Aos8ResourceBase,
     dotted_area,
     quote,
     vrf_prefix,
 )
-
-ROUTER_ID = re.compile(r"(?!0\.0\.0\.0$)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$")
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.redistribute import (
+    check_router_id,
+    keep_route_maps,
+    redistribution,
+    redistribution_command,
+    router_id_command,
+)
 
 
 class Ospfv2(Aos8ResourceBase):
@@ -99,8 +102,8 @@ class Ospfv2(Aos8ResourceBase):
         return super(Ospfv2, self).comparable(item)
 
     def validate(self, item):
-        if item["kind"] == "router" and not ROUTER_ID.match(item["router_id"]):
-            self._module.fail_json(msg="router_id %s is not an IPv4 address" % item["router_id"])
+        if item["kind"] == "router":
+            check_router_id(self._module, item)
         if (
             item["kind"] == "area"
             and item.get("summary") == "disable"
@@ -179,9 +182,9 @@ class Ospfv2(Aos8ResourceBase):
         if want["kind"] == "vrf":
             return []
         if want["kind"] == "router":
-            return ["%sip router router-id %s" % (vrf_prefix(want), want["router_id"])]
+            return [router_id_command(want)]
         if want["kind"] == "redist":
-            return ["%s admin-state %s" % (self._redist(want), want.get("admin_state", "enable"))]
+            return [redistribution_command(want, "ospf")]
         if want["kind"] == "area":
             return self._area_commands("%sarea %s" % (start, want["area_id"]), want, have, known)
         if want["kind"] == "admin":
@@ -206,13 +209,6 @@ class Ospfv2(Aos8ResourceBase):
             commands.append("%s admin-state %s" % (base, want["admin_state"]))
         return commands
 
-    @staticmethod
-    def _redist(item, remove=""):
-        name = item.get("route_map")
-        routes = "route-map %s" % quote(name) if name else "all-routes"
-        values = (vrf_prefix(item), remove, item["protocol"], routes)
-        return "%s%sip redist %s into ospf %s" % values
-
     def _area_commands(self, area, want, have, known):
         commands = [] if known else [area]
         new, old = self.comparable(want), self.comparable(dict(have, kind="area"))
@@ -232,7 +228,7 @@ class Ospfv2(Aos8ResourceBase):
     def delete_commands(self, have):
         prefix = vrf_prefix(have)
         if have["kind"] == "redist":
-            return [self._redist(have, "no ")]
+            return [redistribution(have, "ospf", "no ")]
         if have["kind"] == "area":
             return ["%sno ip ospf area %s" % (prefix, have["area_id"])]
         if have["kind"] == "interface":
@@ -245,38 +241,8 @@ class Ospfv2(Aos8ResourceBase):
             return ["%sip ospf admin-state disable" % prefix]
         return []
 
-    def _whole_protocol(self, commands, have):
-        """The removal for all-routes also removes the route maps of the same protocol."""
-        for item in have:
-            if item["kind"] != "redist" or item.get("route_map"):
-                continue
-            line = self._redist(item, "no ")
-            if line not in commands:
-                continue
-            others = [
-                other
-                for other in have
-                if other["kind"] == "redist"
-                and other.get("route_map")
-                and (other["vrf_name"], other["protocol"]) == (item["vrf_name"], item["protocol"])
-            ]
-            for other in others:
-                removal = self._redist(other, "no ")
-                if removal in commands:
-                    commands.remove(removal)
-                else:
-                    again = "%s admin-state %s" % (self._redist(other), other["admin_state"])
-                    commands.insert(commands.index(line) + 1, again)
-            # what the task adds for this protocol goes after the removal
-            start = "%sip redist %s into ospf " % (vrf_prefix(item), item["protocol"])
-            place = commands.index(line)
-            added = [text for text in commands[:place] if text.startswith(start)]
-            commands = [text for text in commands[:place] if text not in added] + commands[place:]
-            commands += [text for text in added if text not in commands]
-        return commands
-
     def finalize(self, commands, want, have):
-        commands = self._whole_protocol(commands, have)
+        commands = keep_route_maps(commands, have, "ospf")
         if commands and self.state != "deleted":
             loaded = set(item["vrf_name"] for item in have)
             for name in sorted((name or "" for name in self.vrfs - loaded), reverse=True):

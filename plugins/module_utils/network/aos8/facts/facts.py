@@ -293,6 +293,9 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.vrf.vr
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.vrf_address_family.vrf_address_family import (
     VrfAddressFamilyFacts,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.vrrp_interfaces.vrrp_interfaces import (
+    VrrpInterfacesFacts,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.legacy.base import (
     Default,
 )
@@ -392,6 +395,7 @@ FACT_RESOURCE_SUBSETS = dict(
     vlans=VlansFacts,
     vrf=VrfFacts,
     vrf_address_family=VrfAddressFamilyFacts,
+    vrrp_interfaces=VrrpInterfacesFacts,
 )
 
 

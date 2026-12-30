@@ -22,6 +22,10 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.bgp import (
     NEIGHBOR,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.base import Aos8FactsBase
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.redistribute import (
+    ROUTING,
+    read_router_ids,
+)
 
 
 class BgpGlobalFacts(Aos8FactsBase):
@@ -29,7 +33,7 @@ class BgpGlobalFacts(Aos8FactsBase):
 
     RESOURCE = "bgp_global"
     ARGSPEC = BgpGlobalArgs
-    COMMAND = COMMAND
+    COMMAND = (COMMAND, ROUTING)
 
     def parse(self, data):
         found = {}
@@ -59,6 +63,7 @@ class BgpGlobalFacts(Aos8FactsBase):
             if text.startswith("timers "):
                 keepalive, holdtime = text.split()[1:3]
                 values["timers"] = {"keepalive": keepalive, "holdtime": holdtime}
+        read_router_ids(data, found)
         for config in found.values():
             config["neighbors"] = list(config["neighbors"].values())
             for values in config["neighbors"]:

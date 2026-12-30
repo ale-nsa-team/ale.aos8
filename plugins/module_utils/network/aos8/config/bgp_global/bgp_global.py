@@ -23,16 +23,22 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.base 
     asplain,
     vrf_prefix,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.redistribute import (
+    check_router_id,
+    router_id_command,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.options import option_commands
 
 
 class BgpGlobal(Aos8ResourceBase):
     """The aos8_bgp_global config class
 
-    The configuration is a list of items: one for BGP in each VRF, and one for each neighbor.
+    The configuration is a list of items: for each VRF, one for BGP, one for the router ID and
+    one for each neighbor.
     """
 
     RESOURCE = "bgp_global"
+    KINDS = ("router", "bgp", "neighbor")
 
     def flatten(self, config):
         items = []
@@ -46,6 +52,9 @@ class BgpGlobal(Aos8ResourceBase):
             if self.state == "deleted" and vrf and not values and not neighbors:
                 # the name alone stands for the whole configuration of the VRF
                 items.append({"kind": "bgp", "vrf_name": vrf, "whole": True})
+            if values.get("router_id"):
+                router = {"kind": "router", "router_id": values.pop("router_id")}
+                items.append(dict(router, vrf_name=vrf))
             if values or neighbors:
                 items.append(self._numbers(dict(values, kind="bgp", vrf_name=vrf)))
             for neighbor in neighbors:
@@ -63,7 +72,7 @@ class BgpGlobal(Aos8ResourceBase):
         for key in ("as_number", "remote_as", "evpn_fabric_as_number"):
             if item.get(key) is not None:
                 item[key] = asplain(item[key])
-        return dict((key, value) for key, value in item.items() if value is not None)
+        return dict((k, v) for k, v in item.items() if v is not None or k == "vrf_name")
 
     def item_key(self, item):
         return (item.get("vrf_name"), item["kind"], item.get("neighbor_address"))
@@ -72,13 +81,17 @@ class BgpGlobal(Aos8ResourceBase):
         return item.get("vrf_name")
 
     def order(self, item):
-        return ["bgp", "neighbor"].index(item["kind"])
+        return self.KINDS.index(item["kind"])
 
     def comparable(self, item):
+        if item["kind"] == "router":
+            return item["router_id"]
         options = GLOBAL if item["kind"] == "bgp" else NEIGHBOR
         return dict((option.name, option.value(item)) for option in options)
 
     def validate(self, item):
+        if item["kind"] == "router":
+            check_router_id(self._module, item)
         if item.get("ebgp_multihop") is not None and item.get("ttl_security") is not None:
             self._module.fail_json(
                 msg="ebgp_multihop and ttl_security are mutually exclusive for the neighbor %s"
@@ -89,6 +102,10 @@ class BgpGlobal(Aos8ResourceBase):
         if want.get("whole"):
             return want["vrf_name"] == have.get("vrf_name")
         return want["kind"] == "neighbor" and self.item_key(want) == self.item_key(have)
+
+    def is_protected(self, item):
+        # AOS has no command that removes the router ID
+        return item["kind"] == "router"
 
     def build_commands(self, state, want, have):
         if state in ("replaced", "overridden"):
@@ -107,6 +124,8 @@ class BgpGlobal(Aos8ResourceBase):
         return "%sip bgp%s" % (vrf_prefix(item), neighbor)
 
     def set_commands(self, want, have):
+        if want["kind"] == "router":
+            return [router_id_command(want)]
         line = self._line(want)
         if want["kind"] == "bgp":
             return option_commands(GLOBAL, line, want, have)

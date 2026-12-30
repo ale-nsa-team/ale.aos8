@@ -23,15 +23,98 @@ class BgpAddressFamilyArgs(object):  # pylint: disable=R0903
                     "type": "list",
                     "elements": "dict",
                     "options": {
-                        "afi": {"type": "str", "required": True, "choices": ["l2vpn"]},
-                        "safi": {"type": "str", "choices": ["evpn"], "default": "evpn"},
+                        "afi": {"type": "str", "required": True, "choices": ["ipv4", "l2vpn"]},
+                        "safi": {"type": "str", "choices": ["unicast", "evpn"]},
                         "vrf": {"type": "str"},
+                        "redistribute": {
+                            "type": "list",
+                            "elements": "dict",
+                            "options": {
+                                "protocol": {
+                                    "type": "str",
+                                    "required": True,
+                                    "choices": [
+                                        "local",
+                                        "static",
+                                        "rip",
+                                        "ospf",
+                                        "isis",
+                                        "spb-mgmt",
+                                        "import",
+                                    ],
+                                },
+                                "route_map": {"type": "str"},
+                                "admin_state": {"type": "str", "choices": ["enable", "disable"]},
+                            },
+                        },
+                        "networks": {
+                            "type": "list",
+                            "elements": "dict",
+                            "options": {
+                                "prefix": {"type": "str", "required": True},
+                                "admin_state": {"type": "str", "choices": ["enable", "disable"]},
+                                "community": {"type": "str"},
+                                "local_preference": {"type": "int"},
+                                "metric": {"type": "int"},
+                            },
+                        },
+                        "aggregate_address": {
+                            "type": "list",
+                            "elements": "dict",
+                            "options": {
+                                "prefix": {"type": "str", "required": True},
+                                "as_set": {"type": "bool"},
+                                "summary_only": {"type": "bool"},
+                                "admin_state": {"type": "str", "choices": ["enable", "disable"]},
+                                "community": {"type": "str"},
+                                "local_preference": {"type": "int"},
+                                "metric": {"type": "int"},
+                            },
+                        },
+                        "maximum_paths": {"type": "bool"},
+                        "dampening": {
+                            "type": "dict",
+                            "options": {
+                                "set": {"type": "bool"},
+                                "half_life": {"type": "int"},
+                                "reuse": {"type": "int"},
+                                "suppress": {"type": "int"},
+                                "max_suppress_time": {"type": "int"},
+                            },
+                        },
                         "neighbors": {
                             "type": "list",
                             "elements": "dict",
                             "options": {
                                 "neighbor_address": {"type": "str", "required": True},
                                 "activate": {"type": "bool"},
+                                "route_map": {
+                                    "type": "dict",
+                                    "options": {
+                                        "inbound": {"type": "str"},
+                                        "outbound": {"type": "str"},
+                                    },
+                                },
+                                "prefix_list": {
+                                    "type": "dict",
+                                    "options": {
+                                        "inbound": {"type": "str"},
+                                        "outbound": {"type": "str"},
+                                    },
+                                },
+                                "filter_list": {
+                                    "type": "dict",
+                                    "options": {
+                                        "inbound": {"type": "str"},
+                                        "outbound": {"type": "str"},
+                                    },
+                                },
+                                "next_hop_self": {"type": "bool"},
+                                "default_originate": {"type": "bool"},
+                                "maximum_prefix": {"type": "int"},
+                                "soft_reconfiguration": {"type": "bool"},
+                                "remove_private_as": {"type": "bool"},
+                                "allowas_in": {"type": "int"},
                             },
                         },
                     },

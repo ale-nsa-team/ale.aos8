@@ -16,6 +16,11 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.argspec.ospf
     OspfV2_Args,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.base import Aos8FactsBase
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.redistribute import (
+    ROUTING,
+    read_redistribution,
+    read_router_ids,
+)
 
 
 class OspfV2_Facts(Aos8FactsBase):
@@ -23,12 +28,8 @@ class OspfV2_Facts(Aos8FactsBase):
 
     RESOURCE = "ospfv2"
     ARGSPEC = OspfV2_Args
-    COMMAND = ("show configuration snapshot ospf", "show configuration snapshot ip-routing")
+    COMMAND = ("show configuration snapshot ospf", ROUTING)
 
-    REDIST = (
-        r'ip redist (?P<protocol>\S+) into ospf (?:all-routes|route-map "?(?P<route_map>[^"]+?)"?)'
-        r"(?: admin-state (?P<admin_state>\S+))?\s*$"
-    )
     # a stub area shows that it has no default metric, an NSSA area shows that it has one
     NO_METRIC = r"no ip ospf area (?P<area_id>\S+) default-metric 0\s*$"
     INTERFACE = re.compile(r'(?:"(?P<name>[^"]+)"|(?P<plain>\S+))(?P<options>.*)$')
@@ -47,18 +48,14 @@ class OspfV2_Facts(Aos8FactsBase):
             )
             vrf["loaded"] = vrf["loaded"] or bool(entry.get("load"))
             self._read(entry.get("text", "").strip(), vrf)
-        for entry in self.matches(r"ip router router-id (?P<router_id>\S+)\s*$", data):
-            vrf = found.get(entry.get("vrf_name"))
-            if vrf:
-                vrf["config"]["router_id"] = entry["router_id"]
         for entry in self.matches(self.NO_METRIC, data):
             vrf = found.get(entry.get("vrf_name"))
             if vrf and entry["area_id"] in vrf["areas"]:
                 vrf["areas"][entry["area_id"]]["default_metric"] = False
-        for entry in self.matches(self.REDIST, data):
-            vrf = found.get(entry.pop("vrf_name", None))
-            if vrf:
-                vrf["config"].setdefault("redistribute", []).append(entry)
+        read_router_ids(data, dict((name, vrf["config"]) for name, vrf in found.items()))
+        for name, entries in read_redistribution(data, "ospf").items():
+            if name in found:
+                found[name]["config"]["redistribute"] = entries
         vrfs = dict((name, self._result(vrf)) for name, vrf in found.items() if vrf["loaded"])
         result = vrfs.pop(None, {})
         if vrfs:

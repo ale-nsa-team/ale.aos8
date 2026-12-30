@@ -19,6 +19,7 @@ class BgpGlobalArgs(object):  # pylint: disable=R0903
         "config": {
             "type": "dict",
             "options": {
+                "router_id": {"type": "str"},
                 "as_number": {"type": "str"},
                 "evpn_fabric_as_number": {"type": "str"},
                 "evpn_interop_vtep_discovery": {"type": "bool"},
@@ -53,6 +54,7 @@ class BgpGlobalArgs(object):  # pylint: disable=R0903
                     "elements": "dict",
                     "options": {
                         "vrf": {"type": "str", "required": True},
+                        "router_id": {"type": "str"},
                         "as_number": {"type": "str"},
                         "evpn_fabric_as_number": {"type": "str"},
                         "evpn_interop_vtep_discovery": {"type": "bool"},

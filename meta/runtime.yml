@@ -101,6 +101,7 @@ action_groups:
     - aos8_vlans
     - aos8_vrf
     - aos8_vrf_address_family
+    - aos8_vrrp_interfaces
 
 plugin_routing:
   action:
@@ -300,6 +301,8 @@ plugin_routing:
       redirect: ale.aos8.aos8_vrf
     vrf_address_family:
       redirect: ale.aos8.aos8_vrf_address_family
+    vrrp_interfaces:
+      redirect: ale.aos8.aos8_vrrp_interfaces
   modules:
     bfd_global:
       redirect: ale.aos8.aos8_bfd_global
@@ -497,3 +500,5 @@ plugin_routing:
       redirect: ale.aos8.aos8_vrf
     vrf_address_family:
       redirect: ale.aos8.aos8_vrf_address_family
+    vrrp_interfaces:
+      redirect: ale.aos8.aos8_vrrp_interfaces

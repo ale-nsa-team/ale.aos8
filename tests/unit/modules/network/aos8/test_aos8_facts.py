@@ -41,6 +41,7 @@ FIXTURES = {
     "show configuration snapshot vlan spb-isis": "aos8_spb_global.txt",
     "show configuration snapshot spb-isis": "aos8_spb_interfaces.txt aos8_spb_ipvpn.txt",
     "show spb isis info": "aos8_spb_global.txt",
+    "show configuration snapshot vrrp": "aos8_vrrp_interfaces.txt",
 }
 MODULES = os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "..", "..", "plugins", "modules"
