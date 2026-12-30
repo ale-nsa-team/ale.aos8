@@ -620,6 +620,46 @@
           - result is not changed
           - result.commands == []
         fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf RED ip bgp autonomous-system 65009
+      ansible.netcommon.cli_command:
+        command: vrf RED ip bgp autonomous-system 65009
+      changed_when: false
+    - name: Remove the configuration of BGP from one VRF (the default VRF does not change)
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip bgp autonomous-system 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('65009')
+          - cli.stdout is search('(?m)^ip bgp autonomous-system 65002')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the configuration of BGP from one VRF (the default VRF does not change) (run again: nothing changes)'
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
     - name: Prepare the case - ip bgp neighbor 10.10.10.22
       ansible.netcommon.cli_command:
         command: ip bgp neighbor 10.10.10.22

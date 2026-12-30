@@ -30,12 +30,18 @@ class Bgp_Facts(Aos8FactsBase):
 
     def parse(self, data):
         loaded = False
+        default_vrf = True
         config = {"bgp_admin_state": "disable"}
         neighbors = {}
         for line in data.splitlines():
             line = line.strip()
             if line.startswith("vrf "):
-                break
+                # the lines that follow "vrf create RED" are not the ones of the default VRF
+                if not re.match(r"vrf \S+ ip ", line):
+                    default_vrf = line == "vrf default"
+                continue
+            if not default_vrf:
+                continue
             if line == "ip load bgp":
                 loaded = True
                 continue

@@ -206,7 +206,7 @@ Parameters
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BGP match the task exactly, in the VRFs of the task. Options that are left out go back to their default value, and neighbors that are not in the task are removed. ``overridden`` does the same, and removes the configuration of BGP from the VRFs that are not in the task. ``deleted`` disables BGP, removes the neighbors and puts every option back to its default value, in every VRF. With ``config``, only the given neighbors are removed. ``gathered`` reads the configuration of every VRF from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BGP match the task exactly, in the VRFs of the task. Options that are left out go back to their default value, and neighbors that are not in the task are removed. ``overridden`` does the same, and removes the configuration of BGP from the VRFs that are not in the task. ``deleted`` disables BGP, removes the neighbors and puts every option back to its default value, in every VRF. With ``config``, only the given neighbors are removed, and the whole configuration of a VRF of ``config.vrfs`` that is given alone. ``gathered`` reads the configuration of every VRF from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
@@ -459,6 +459,17 @@ Examples
     # Commands sent to the switch
     # ---------------------------
     # no ip bgp neighbor 10.10.10.21
+
+    - name: Remove the configuration of BGP from one VRF (the default VRF does not change)
+      ale.aos8.aos8_bgp_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip bgp autonomous-system 1
 
     - name: Remove the whole configuration of BGP
       ale.aos8.aos8_bgp_global:

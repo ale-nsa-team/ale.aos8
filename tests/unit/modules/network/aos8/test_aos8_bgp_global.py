@@ -153,6 +153,11 @@ class TestAos8BgpGlobalModule(TestAos8ResourceModule):
         commands = ["vrf RED no ip bgp neighbor 3.3.3.3"]
         self.run_module(changed=True, state="deleted", config=config, commands=commands)
 
+    def test_deleted_vrf_alone(self):
+        config = dict(vrfs=[dict(vrf="RED")])
+        result = self.run_module(changed=True, state="deleted", config=config)
+        self.assertEqual([x for x in result["commands"] if not x.startswith("vrf RED ")], [])
+
     def test_deleted(self):
         commands = self.run_module(changed=True, state="deleted")["commands"]
         self.assertEqual(commands[0], "ip bgp admin-state disable")

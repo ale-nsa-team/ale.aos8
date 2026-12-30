@@ -33,7 +33,7 @@ class BfdGlobal(Aos8ResourceBase):
             values = dict(
                 (k, v) for k, v in entry.items() if v is not None and k not in ("vrf", "vrfs")
             )
-            if values:
+            if values or (self.state == "deleted" and entry.get("vrf")):
                 items.append(dict(values, vrf_name=entry.get("vrf")))
         return items
 
@@ -44,7 +44,7 @@ class BfdGlobal(Aos8ResourceBase):
         return dict((option.name, option.value(item)) for option in GLOBAL)
 
     def matches_delete(self, want, have):
-        return True
+        return want["vrf_name"] == have["vrf_name"]
 
     def set_commands(self, want, have):
         return option_commands(GLOBAL, "%sip bfd" % vrf_prefix(want), want, have)

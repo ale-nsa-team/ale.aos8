@@ -283,7 +283,8 @@ options:
       - C(overridden) does the same, and removes the configuration of BGP from the VRFs that are not
         in the task.
       - C(deleted) disables BGP, removes the neighbors and puts every option back to its default value,
-        in every VRF. With O(config), only the given neighbors are removed.
+        in every VRF. With O(config), only the given neighbors are removed, and the whole configuration
+        of a VRF of O(config.vrfs) that is given alone.
       - C(gathered) reads the configuration of every VRF from the switch and returns it as RV(gathered).
         Nothing is changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
@@ -538,6 +539,17 @@ EXAMPLES = r"""
 # Commands sent to the switch
 # ---------------------------
 # no ip bgp neighbor 10.10.10.21
+
+- name: Remove the configuration of BGP from one VRF (the default VRF does not change)
+  ale.aos8.aos8_bgp_global:
+    config:
+      vrfs:
+        - vrf: RED
+    state: deleted
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED ip bgp autonomous-system 1
 
 - name: Remove the whole configuration of BGP
   ale.aos8.aos8_bgp_global:

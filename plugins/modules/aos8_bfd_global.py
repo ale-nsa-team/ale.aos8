@@ -94,8 +94,8 @@ options:
       - C(replaced) makes BFD match the task exactly, in the VRFs of the task. The options that are
         left out go back to their default value.
       - C(overridden) does the same, and disables BFD in the VRFs that are not in the task.
-      - C(deleted) disables BFD and puts every option back to its default value, in every VRF. O(config)
-        is not needed.
+      - C(deleted) disables BFD and puts every option back to its default value, in every VRF. With
+        O(config), only in the VRFs of the task.
       - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing
         is changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
@@ -204,6 +204,17 @@ EXAMPLES = r"""
 # ------------------------
 # transmit: 400
 # admin_state: enable
+
+- name: Disable BFD in one VRF (the default VRF does not change)
+  ale.aos8.aos8_bfd_global:
+    config:
+      vrfs:
+        - vrf: RED
+    state: deleted
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED ip bfd admin-state disable
 
 - name: Put every option of BFD back to its default value
   ale.aos8.aos8_bfd_global:

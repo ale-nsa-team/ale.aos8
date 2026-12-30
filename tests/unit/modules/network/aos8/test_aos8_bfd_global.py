@@ -34,6 +34,11 @@ class TestAos8BfdGlobalModule(TestAos8ResourceModule):
         self.run_module(config=dict(receive=300, echo_interval=300), commands=[])
         self.run_module(config=dict(vrfs=[dict(vrf="BLUE", admin_state="disable")]), commands=[])
 
+    def test_deleted_vrf_of_the_task(self):
+        config = dict(vrfs=[dict(vrf="RED")])
+        commands = ["vrf RED ip bfd admin-state disable"]
+        self.run_module(changed=True, state="deleted", config=config, commands=commands)
+
     def test_deleted(self):
         self.run_module(
             changed=True,

@@ -70,7 +70,7 @@ Parameters
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BFD match the task exactly, in the VRFs of the task. The options that are left out go back to their default value. ``overridden`` does the same, and disables BFD in the VRFs that are not in the task. ``deleted`` disables BFD and puts every option back to its default value, in every VRF. ``config`` is not needed. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes BFD match the task exactly, in the VRFs of the task. The options that are left out go back to their default value. ``overridden`` does the same, and disables BFD in the VRFs that are not in the task. ``deleted`` disables BFD and puts every option back to its default value, in every VRF. With ``config``, only in the VRFs of the task. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
@@ -175,6 +175,17 @@ Examples
     # ------------------------
     # transmit: 400
     # admin_state: enable
+
+    - name: Disable BFD in one VRF (the default VRF does not change)
+      ale.aos8.aos8_bfd_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip bfd admin-state disable
 
     - name: Put every option of BFD back to its default value
       ale.aos8.aos8_bfd_global:

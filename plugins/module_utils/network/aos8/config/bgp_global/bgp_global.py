@@ -43,6 +43,9 @@ class BgpGlobal(Aos8ResourceBase):
             neighbors = values.pop("neighbors", None) or []
             for key in ("vrf", "vrfs"):
                 values.pop(key, None)
+            if self.state == "deleted" and vrf and not values and not neighbors:
+                # the name alone stands for the whole configuration of the VRF
+                items.append({"kind": "bgp", "vrf_name": vrf, "whole": True})
             if values or neighbors:
                 items.append(self._numbers(dict(values, kind="bgp", vrf_name=vrf)))
             for neighbor in neighbors:
@@ -83,6 +86,8 @@ class BgpGlobal(Aos8ResourceBase):
             )
 
     def matches_delete(self, want, have):
+        if want.get("whole"):
+            return want["vrf_name"] == have.get("vrf_name")
         return want["kind"] == "neighbor" and self.item_key(want) == self.item_key(have)
 
     def build_commands(self, state, want, have):
