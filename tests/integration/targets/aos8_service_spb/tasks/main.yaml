@@ -1,0 +1,746 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vrf RED no service 1300 sap port 1/1/21:10
+    - vrf RED no service 1300 sap port 1/1/21:20
+    - vrf RED no service 1300 sap port 1/1/22:20
+    - vrf RED no service 1300 sap port 1/1/22:40
+    - vrf RED no service 1300 sap port 1/1/21:30-32
+    - vrf RED no service 1300 sap port 1/1/21:0
+    - vrf RED no service 1300 sap port 1/1/21:all
+    - vrf RED no service 1300 sap port 1/1/21:20.30
+    - vrf RED no service 1300 sap linkagg 41:20
+    - vrf RED no service 1301 sap port 1/1/21:10
+    - vrf RED no service 1301 sap port 1/1/21:20
+    - vrf RED no service 1301 sap port 1/1/22:20
+    - vrf RED no service 1301 sap port 1/1/22:40
+    - vrf RED no service 1301 sap port 1/1/21:30-32
+    - vrf RED no service 1301 sap port 1/1/21:0
+    - vrf RED no service 1301 sap port 1/1/21:all
+    - vrf RED no service 1301 sap port 1/1/21:20.30
+    - vrf RED no service 1301 sap linkagg 41:20
+    - no service 1310 sap port 1/1/21:10
+    - no service 1310 sap port 1/1/21:20
+    - no service 1310 sap port 1/1/22:20
+    - no service 1310 sap port 1/1/22:40
+    - no service 1310 sap port 1/1/21:30-32
+    - no service 1310 sap port 1/1/21:0
+    - no service 1310 sap port 1/1/21:all
+    - no service 1310 sap port 1/1/21:20.30
+    - no service 1310 sap linkagg 41:20
+    - vrf RED no ip interface "irb1300"
+    - vrf RED no ip interface "irb1301"
+    - vrf RED no service 1300
+    - vrf RED no service 1301
+    - vrf RED no service 1302
+    - vrf RED no service 1303
+    - no service 1310
+    - no service 1311
+    - no service 1312
+    - no service 1313
+    - no service access port 1/1/21
+    - no service access port 1/1/22
+    - no service access port 1/1/23
+    - no service access linkagg 41
+    - no service access linkagg 42
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no vrf BLUE
+    - no vrf RED
+    - no spb bvlan 4001
+    - no spb bvlan 4002
+    - spb bvlan 4001
+    - spb bvlan 4002
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Read the release of the switch
+      ansible.netcommon.cli_command:
+        command: show system
+      register: release
+    - name: Create SPB services
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            isid: 11310
+            bvlan: 4001
+            description: cameras
+          - service_id: 1311
+            isid: 11311
+            bvlan: 4002
+            multicast_mode: tandem
+            vlan_xlation: enable
+            admin_state: disable
+          - service_id: 1312
+            isid: 11312
+            bvlan: 4001
+            service_type: e-line
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1310 spb isid 11310 bvlan 4001 description "cameras"', 'service 1311 spb isid 11311 bvlan 4002 multicast-mode tandem vlan-xlation enable admin-state disable', 'service
+            1312 spb isid 11312 bvlan 4001 pseudo-wire enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1310 spb isid 11310 bvlan 4001 description "cameras"'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1311 spb isid 11311 bvlan 4002 multicast-mode tandem vlan-xlation enable admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1312 spb isid 11312 bvlan 4001 pseudo-wire enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create SPB services (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            isid: 11310
+            bvlan: 4001
+            description: cameras
+          - service_id: 1311
+            isid: 11311
+            bvlan: 4002
+            multicast_mode: tandem
+            vlan_xlation: enable
+            admin_state: disable
+          - service_id: 1312
+            isid: 11312
+            bvlan: 4001
+            service_type: e-line
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the services
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            multicast_mode: tandem
+            description: cameras floor 1
+          - service_id: 1311
+            admin_state: enable
+          - service_id: 1312
+            service_type: e-lan
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1310 admin-state disable', 'service 1310 multicast-mode tandem', 'service 1310 description "cameras floor 1"', 'service 1310 admin-state enable', 'service 1311 admin-state
+            enable', 'service 1312 pseudo-wire disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1310 spb isid 11310 bvlan 4001 multicast-mode tandem description "cameras floor 1"'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1311 spb isid 11311 bvlan 4002 multicast-mode tandem vlan-xlation enable'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1312 spb isid 11312 bvlan 4001'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the services (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            multicast_mode: tandem
+            description: cameras floor 1
+          - service_id: 1311
+            admin_state: enable
+          - service_id: 1312
+            service_type: e-lan
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change to an E-Line and back to head-end in one task
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+            service_type: e-line
+            multicast_mode: head-end
+            vlan_xlation: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1311 admin-state disable', 'service 1311 multicast-mode head-end', 'service 1311 vlan-xlation disable', 'service 1311 pseudo-wire enable', 'service 1311 admin-state
+            enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1311 spb isid 11311 bvlan 4002 pseudo-wire enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change to an E-Line and back to head-end in one task (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+            service_type: e-line
+            multicast_mode: head-end
+            vlan_xlation: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change to an E-Line with tandem
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            service_type: e-line
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service 1310 needs multicast_mode head-end to become an e-line')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the description in check mode
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            description: x
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1310 description "x"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('description "cameras floor 1"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Change the I-SID of a service
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            isid: 11399
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('isid of service 1310 is 11310, it cannot change to 11399')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the B-VLAN of a service
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            bvlan: 4002
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('bvlan of service 1310 is 4001, it cannot change to 4002')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave the B-VLAN out
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1313
+            isid: 11313
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service 1313 needs bvlan')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service 1313')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use an I-SID twice
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1313
+            isid: 11310
+            bvlan: 4001
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('ISID already exists')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service 1313')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - service 1313 vxlan vnid 1313
+      ansible.netcommon.cli_command:
+        command: service 1313 vxlan vnid 1313
+      changed_when: false
+    - name: Use the number of a service of another type
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1313
+            isid: 11313
+            bvlan: 4001
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service 1313 is a vxlan service')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1313 vxlan vnid 1313'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the services from the switch
+      ale.aos8.aos8_service_spb:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''service_id'': 1310, ''isid'': 11310, ''bvlan'': 4001, ''multicast_mode'': ''tandem'', ''description'': ''cameras floor 1'', ''admin_state'': ''enable''} in result.gathered'
+          - '{''service_id'': 1311, ''isid'': 11311, ''bvlan'': 4002, ''service_type'': ''e-line'', ''admin_state'': ''enable''} in result.gathered'
+          - '{''service_id'': 1312, ''isid'': 11312, ''bvlan'': 4001, ''admin_state'': ''enable''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a service match the task exactly (the options left out go back to their default value)
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            isid: 11310
+            bvlan: 4001
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1310 admin-state disable', 'service 1310 multicast-mode head-end', 'no service 1310 description', 'service 1310 admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1310 spb isid 11310 bvlan 4001'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('cameras')
+          - cli.stdout is not search('tandem')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a service match the task exactly (the options left out go back to their default value) (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+            isid: 11310
+            bvlan: 4001
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one service (every other SPB service is removed)
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1312
+            isid: 11312
+            bvlan: 4001
+            service_type: e-line
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''service 1310 admin-state disable'' in result.commands'
+          - '''no service 1310'' in result.commands'
+          - '''service 1311 admin-state disable'' in result.commands'
+          - '''no service 1311'' in result.commands'
+          - '''service 1312 pseudo-wire enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1312 spb isid 11312 bvlan 4001 pseudo-wire enable'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1313 vxlan vnid 1313'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('service 1310')
+          - cli.stdout is not search('service 1311')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one service (every other SPB service is removed) (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1312
+            isid: 11312
+            bvlan: 4001
+            service_type: e-line
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create an E-Tree
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+            isid: 11311
+            bvlan: 4001
+            service_type: e-tree
+        state: merged
+      register: result
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1311 spb isid 11311 bvlan 4001 e-tree enable']
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1311 spb isid 11311 bvlan 4001 e-tree enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: 'Create an E-Tree (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+            isid: 11311
+            bvlan: 4001
+            service_type: e-tree
+        state: merged
+      register: result
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Change the type of an E-Tree
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+            service_type: e-lan
+        state: merged
+      register: result
+      failed_when: false
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service_type of service 1311 is e-tree, it cannot change to e-lan')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Remove the E-Tree
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+        state: deleted
+      register: result
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1311 admin-state disable', 'no service 1311']
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service 1311')
+        fail_msg: '{{ cli.stdout }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: 'Remove the E-Tree (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1311
+        state: deleted
+      register: result
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.69.R02'' in release.stdout'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 20
+            isid: 10020
+            bvlan: 4001
+            description: voice
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['service 20 spb isid 10020 bvlan 4001 description "voice"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_service_spb:
+        running_config: |
+          service 100 spb isid 10100 bvlan 4001 multicast-mode tandem description "voice" vlan-xlation enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''service_id'': 100, ''isid'': 10100, ''bvlan'': 4001, ''multicast_mode'': ''tandem'', ''description'': ''voice'', ''vlan_xlation'': ''enable'', ''admin_state'': ''enable''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a service
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1312
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service 1312 admin-state disable', 'no service 1312']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service 1312')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a service (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1312
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - service 1310 spb isid 11310 bvlan 4001
+      ansible.netcommon.cli_command:
+        command: service 1310 spb isid 11310 bvlan 4001
+      changed_when: false
+    - name: Prepare the case - service access port 1/1/21
+      ansible.netcommon.cli_command:
+        command: service access port 1/1/21
+      changed_when: false
+    - name: Prepare the case - service 1310 sap port 1/1/21:10
+      ansible.netcommon.cli_command:
+        command: service 1310 sap port 1/1/21:10
+      changed_when: false
+    - name: Remove a service that has an access point
+      ale.aos8.aos8_service_spb:
+        config:
+          - service_id: 1310
+        state: deleted
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('service 1310 has access points. Remove them first')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1310 spb isid 11310 bvlan 4001'' in cli.stdout_lines | map(''trim'')'
+          - '''service 1310 sap port 1/1/21:10'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - no service 1310 sap port 1/1/21:10
+      ansible.netcommon.cli_command:
+        command: no service 1310 sap port 1/1/21:10
+      changed_when: false
+    - name: Prepare the case - no service access port 1/1/21
+      ansible.netcommon.cli_command:
+        command: no service access port 1/1/21
+      changed_when: false
+    - name: Prepare the case - service 1310 admin-state disable
+      ansible.netcommon.cli_command:
+        command: service 1310 admin-state disable
+      changed_when: false
+    - name: Remove every SPB service
+      ale.aos8.aos8_service_spb:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service 1310']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service 1313 vxlan vnid 1313'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('spb isid')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every SPB service (run again: nothing changes)'
+      ale.aos8.aos8_service_spb:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - vrf RED no service 1300 sap port 1/1/21:10
+        - vrf RED no service 1300 sap port 1/1/21:20
+        - vrf RED no service 1300 sap port 1/1/22:20
+        - vrf RED no service 1300 sap port 1/1/22:40
+        - vrf RED no service 1300 sap port 1/1/21:30-32
+        - vrf RED no service 1300 sap port 1/1/21:0
+        - vrf RED no service 1300 sap port 1/1/21:all
+        - vrf RED no service 1300 sap port 1/1/21:20.30
+        - vrf RED no service 1300 sap linkagg 41:20
+        - vrf RED no service 1301 sap port 1/1/21:10
+        - vrf RED no service 1301 sap port 1/1/21:20
+        - vrf RED no service 1301 sap port 1/1/22:20
+        - vrf RED no service 1301 sap port 1/1/22:40
+        - vrf RED no service 1301 sap port 1/1/21:30-32
+        - vrf RED no service 1301 sap port 1/1/21:0
+        - vrf RED no service 1301 sap port 1/1/21:all
+        - vrf RED no service 1301 sap port 1/1/21:20.30
+        - vrf RED no service 1301 sap linkagg 41:20
+        - no service 1310 sap port 1/1/21:10
+        - no service 1310 sap port 1/1/21:20
+        - no service 1310 sap port 1/1/22:20
+        - no service 1310 sap port 1/1/22:40
+        - no service 1310 sap port 1/1/21:30-32
+        - no service 1310 sap port 1/1/21:0
+        - no service 1310 sap port 1/1/21:all
+        - no service 1310 sap port 1/1/21:20.30
+        - no service 1310 sap linkagg 41:20
+        - vrf RED no ip interface "irb1300"
+        - vrf RED no ip interface "irb1301"
+        - vrf RED no service 1300
+        - vrf RED no service 1301
+        - vrf RED no service 1302
+        - vrf RED no service 1303
+        - no service 1310
+        - no service 1311
+        - no service 1312
+        - no service 1313
+        - no service access port 1/1/21
+        - no service access port 1/1/22
+        - no service access port 1/1/23
+        - no service access linkagg 41
+        - no service access linkagg 42
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no vrf BLUE
+        - no vrf RED
+        - no spb bvlan 4001
+        - no spb bvlan 4002
+      changed_when: false
+      failed_when: false

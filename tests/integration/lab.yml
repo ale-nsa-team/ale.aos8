@@ -105,6 +105,10 @@
       - aos8_lldp_global
       - aos8_logging_global
       - aos8_igmp_snooping
+      - aos8_spb_global
+      - aos8_spb_interfaces
+      - aos8_service_spb
+      - aos8_spb_ipvpn
       - aos8_hostname
       - aos8_cliconf
     selected: "{{ (targets.split(',') if targets is defined else all_targets) }}"

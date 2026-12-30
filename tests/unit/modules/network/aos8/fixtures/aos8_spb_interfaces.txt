@@ -1,0 +1,11 @@
+! SPB-ISIS:
+spb isis bvlan 4001 ect-id 1
+spb isis control-bvlan 4001
+spb isis interface port 1/1/6 metric 100 hello-interval 5 hello-multiplier 4 priority 70 admin-state disable
+spb isis interface port 1/1/7 priority 0 type multi-access
+spb isis interface port 1/1/8 type p2p
+spb isis interface port 1/1/1-3
+spb isis interface linkagg 30 metric 50
+spb isis interface linkagg 31-32
+spb isis admin-state enable
+spb ipvpn bind vrf USERS isid 10500 gateway 198.51.100.1 all-routes

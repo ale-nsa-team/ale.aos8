@@ -1,0 +1,432 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no spb isis interface port 1/1/21
+    - no spb isis interface port 1/1/22
+    - no spb isis interface port 1/1/23
+    - no spb isis interface port 1/1/24
+    - no spb isis interface linkagg 41
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - linkagg static agg 41 size 2 admin-state enable
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Enable SPB on the fabric links
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/21
+          - port: 1/1/22-23
+          - agg_id: 41
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis interface port 1/1/21', 'spb isis interface port 1/1/22', 'spb isis interface port 1/1/23', 'spb isis interface linkagg 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis interface port 1/1/21-23'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis interface linkagg 41'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable SPB on the fabric links (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/21
+          - port: 1/1/22-23
+          - agg_id: 41
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give settings to two links
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/22
+            metric: 100
+            hello_interval: 5
+            hello_multiplier: 4
+          - agg_id: 41
+            metric: 50
+            admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis interface port 1/1/22 metric 100 hello-interval 5 hello-multiplier 4', 'spb isis interface linkagg 41 metric 50 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis interface port 1/1/22 metric 100 hello-interval 5 hello-multiplier 4'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis interface linkagg 41 metric 50 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis interface port 1/1/21'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis interface port 1/1/23'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give settings to two links (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/22
+            metric: 100
+            hello_interval: 5
+            hello_multiplier: 4
+          - agg_id: 41
+            metric: 50
+            admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a link with several switches
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/23
+            type: multi-access
+            priority: 70
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis interface port 1/1/23 priority 70 type multi-access']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis interface port 1/1/23 priority 70 type multi-access'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Use a link with several switches (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/23
+            type: multi-access
+            priority: 70
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give more settings than AOS accepts for this type
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/23
+            type: multi-access
+            priority: 70
+            metric: 100
+            hello_interval: 5
+            hello_multiplier: 4
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('too many settings for an interface with a type')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis interface port 1/1/23 priority 70 type multi-access'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Change the metric in check mode
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/22
+            metric: 20
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis interface port 1/1/22 metric 20']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('1/1/22 metric 100')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a port that the switch does not have
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/99
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('The switch does not have port 1/1/99')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/99')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a link aggregate that does not exist
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - agg_id: 42
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('Port state not supported for SPB configuration')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration from the switch
+      ale.aos8.aos8_spb_interfaces:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''port'': ''1/1/21''} in result.gathered'
+          - '{''port'': ''1/1/22'', ''metric'': 100, ''hello_interval'': 5, ''hello_multiplier'': 4} in result.gathered'
+          - '{''port'': ''1/1/23'', ''priority'': 70, ''type'': ''multi-access''} in result.gathered'
+          - '{''agg_id'': 41, ''metric'': 50, ''admin_state'': ''disable''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a link match the task exactly
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/22
+            metric: 20
+          - port: 1/1/23
+            type: p2p
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis interface port 1/1/22 metric 20 hello-interval 9 hello-multiplier 3', 'spb isis interface port 1/1/23 priority 64 type p2p']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis interface port 1/1/22 metric 20'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis interface port 1/1/23 type p2p'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a link match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/22
+            metric: 20
+          - port: 1/1/23
+            type: p2p
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep SPB only on these links
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/21
+            admin_state: enable
+          - port: 1/1/22
+          - port: 1/1/24
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''spb isis interface port 1/1/22 metric 10'' in result.commands'
+          - '''spb isis interface port 1/1/24'' in result.commands'
+          - '''no spb isis interface port 1/1/23'' in result.commands'
+          - '''no spb isis interface linkagg 41'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/23')
+          - cli.stdout is not search('linkagg')
+          - cli.stdout is search('(?m)spb isis interface port 1/1/21-22\\s*$')
+          - cli.stdout is search('(?m)spb isis interface port 1/1/24\\s*$')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep SPB only on these links (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/21
+            admin_state: enable
+          - port: 1/1/22
+          - port: 1/1/24
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/1
+          - agg_id: 10
+            metric: 100
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['spb isis interface port 1/1/1', 'spb isis interface linkagg 10 metric 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_spb_interfaces:
+        running_config: |
+          spb isis interface port 1/1/1-2
+          spb isis interface port 1/1/3 metric 100 admin-state disable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''port'': ''1/1/1''}, {''port'': ''1/1/2''}, {''port'': ''1/1/3'', ''metric'': 100, ''admin_state'': ''disable''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove SPB from a link
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/24
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no spb isis interface port 1/1/24']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/24')
+          - cli.stdout is search('1/1/21-22')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove SPB from a link (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        config:
+          - port: 1/1/24
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove SPB from every link
+      ale.aos8.aos8_spb_interfaces:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no spb isis interface port 1/1/21'' in result.commands'
+          - '''no spb isis interface port 1/1/22'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('spb isis interface')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove SPB from every link (run again: nothing changes)'
+      ale.aos8.aos8_spb_interfaces:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no spb isis interface port 1/1/21
+        - no spb isis interface port 1/1/22
+        - no spb isis interface port 1/1/23
+        - no spb isis interface port 1/1/24
+        - no spb isis interface linkagg 41
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+      changed_when: false
+      failed_when: false

@@ -1,0 +1,8 @@
+! SPB-ISIS:
+spb isis bvlan 4001 ect-id 1
+spb isis admin-state enable
+spb ipvpn bind vrf USERS isid 10500 gateway 198.51.100.1 all-routes
+spb ipvpn bind vrf GUESTS isid 10500 gateway 198.51.100.1 import-route-map RM1
+spb ipvpn bind vrf default isid 10502 gateway 192.0.2.1 import-route-map R 2
+spb ipvpn redist source-vrf default destination-isid 10500 route-map R 2
+spb ipvpn redist source-isid 10501 destination-isid 10500 all-routes

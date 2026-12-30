@@ -88,8 +88,12 @@ action_groups:
     - aos8_service_igmp_mld_proxy
     - aos8_service_redist_source_vrf
     - aos8_service_sap
+    - aos8_service_spb
     - aos8_service_vpls
     - aos8_service_vxlan
+    - aos8_spb_global
+    - aos8_spb_interfaces
+    - aos8_spb_ipvpn
     - aos8_static_routes
     - aos8_switch_security
     - aos8_trap_managers
@@ -270,10 +274,18 @@ plugin_routing:
       redirect: ale.aos8.aos8_service_redist_source_vrf
     service_sap:
       redirect: ale.aos8.aos8_service_sap
+    service_spb:
+      redirect: ale.aos8.aos8_service_spb
     service_vpls:
       redirect: ale.aos8.aos8_service_vpls
     service_vxlan:
       redirect: ale.aos8.aos8_service_vxlan
+    spb_global:
+      redirect: ale.aos8.aos8_spb_global
+    spb_interfaces:
+      redirect: ale.aos8.aos8_spb_interfaces
+    spb_ipvpn:
+      redirect: ale.aos8.aos8_spb_ipvpn
     static_routes:
       redirect: ale.aos8.aos8_static_routes
     switch_security:
@@ -459,10 +471,18 @@ plugin_routing:
       redirect: ale.aos8.aos8_service_redist_source_vrf
     service_sap:
       redirect: ale.aos8.aos8_service_sap
+    service_spb:
+      redirect: ale.aos8.aos8_service_spb
     service_vpls:
       redirect: ale.aos8.aos8_service_vpls
     service_vxlan:
       redirect: ale.aos8.aos8_service_vxlan
+    spb_global:
+      redirect: ale.aos8.aos8_spb_global
+    spb_interfaces:
+      redirect: ale.aos8.aos8_spb_interfaces
+    spb_ipvpn:
+      redirect: ale.aos8.aos8_spb_ipvpn
     static_routes:
       redirect: ale.aos8.aos8_static_routes
     switch_security:

@@ -127,8 +127,12 @@ options:
       - service_igmp_mld_proxy
       - service_redist_source_vrf
       - service_sap
+      - service_spb
       - service_vpls
       - service_vxlan
+      - spb_global
+      - spb_interfaces
+      - spb_ipvpn
       - static_routes
       - switch_security
       - trap_managers

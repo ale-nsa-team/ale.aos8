@@ -33,11 +33,14 @@ FIXTURES = {
     "show configuration snapshot bfd": "aos8_ip_bfd_transmit.txt",
     "show configuration snapshot linkagg": "aos8_linkagg_static_agg_size.txt",
     "show configuration snapshot ipmr": "aos8_ip_pim_interface.txt",
-    "show configuration snapshot svcmgr": "aos8_service_vxlan.txt",
+    "show configuration snapshot svcmgr": "aos8_service_vxlan.txt aos8_service_spb.txt",
     "show configuration snapshot interface": "aos8_interfaces.txt",
     "show configuration snapshot lldp": "aos8_lldp_global.txt",
     "show configuration snapshot system": "aos8_logging_global.txt",
     "show configuration snapshot ipms": "aos8_igmp_snooping.txt",
+    "show configuration snapshot vlan spb-isis": "aos8_spb_global.txt",
+    "show configuration snapshot spb-isis": "aos8_spb_interfaces.txt aos8_spb_ipvpn.txt",
+    "show spb isis info": "aos8_spb_global.txt",
 }
 MODULES = os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "..", "..", "plugins", "modules"

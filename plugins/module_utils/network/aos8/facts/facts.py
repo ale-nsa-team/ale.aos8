@@ -254,11 +254,23 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.servic
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.service_sap.service_sap import (
     ServiceSapFacts,
 )
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.service_spb.service_spb import (
+    ServiceSpbFacts,
+)
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.service_vpls.service_vpls import (
     ServiceVplsFacts,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.service_vxlan.service_vxlan import (
     ServiceVxlanFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.spb_global.spb_global import (
+    SpbGlobalFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.spb_interfaces.spb_interfaces import (
+    SpbInterfacesFacts,
+)
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.spb_ipvpn.spb_ipvpn import (
+    SpbIpvpnFacts,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.static_routes.static_routes import (
     Static_routesFacts,
@@ -367,8 +379,12 @@ FACT_RESOURCE_SUBSETS = dict(
     service_igmp_mld_proxy=ServiceIgmpMldProxyFacts,
     service_redist_source_vrf=ServiceRedistSourceVrfFacts,
     service_sap=ServiceSapFacts,
+    service_spb=ServiceSpbFacts,
     service_vpls=ServiceVplsFacts,
     service_vxlan=ServiceVxlanFacts,
+    spb_global=SpbGlobalFacts,
+    spb_interfaces=SpbInterfacesFacts,
+    spb_ipvpn=SpbIpvpnFacts,
     static_routes=Static_routesFacts,
     switch_security=Switch_securityFacts,
     trap_managers=Trap_managersFacts,

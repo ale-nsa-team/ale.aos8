@@ -70,7 +70,7 @@ def entries(gathered):
 
 def vrf_name(config):
     entry = config[0] if isinstance(config, list) else config["vrfs"][0]
-    if "address_families" in entry:
+    if "address_families" in entry and "name" in entry:
         return None if entry["name"] == "default" else entry["name"]
     for key in ("vrf", "vrf_name", "dest_vrf_name"):
         if entry.get(key):
