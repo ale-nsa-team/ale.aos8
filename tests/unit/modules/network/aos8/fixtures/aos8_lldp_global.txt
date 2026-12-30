@@ -1,0 +1,9 @@
+! LLDP:
+lldp transmit interval 40
+lldp nearest-bridge chassis lldpdu tx
+lldp nearest-bridge chassis tlv management management-address enable
+lldp nearest-bridge chassis tlv management port-description enable system-name enable
+lldp nearest-bridge chassis tlv management system-capabilities disable
+lldp nearest-bridge chassis tlv dot1 vlan-name enable port-vlan enable
+lldp nearest-bridge port 1/1/20 lldpdu disable
+lldp nearest-customer chassis lldpdu disable
