@@ -1,0 +1,570 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no linkagg lacp port 1/1/5
+    - no linkagg lacp port 1/1/6
+    - no linkagg lacp port 1/1/7
+    - no linkagg lacp port 1/1/8
+    - no linkagg lacp port 1/1/9
+    - no linkagg lacp port 1/1/10
+    - no linkagg static port 1/1/5
+    - no linkagg static port 1/1/6
+    - no linkagg static port 1/1/7
+    - no linkagg static port 1/1/8
+    - no linkagg static port 1/1/9
+    - no linkagg static port 1/1/10
+    - no linkagg lacp agg 40
+    - no linkagg lacp agg 41
+    - no linkagg lacp agg 42
+    - no linkagg lacp agg 43
+    - no linkagg lacp agg 44
+    - no linkagg lacp agg 45
+    - no linkagg static agg 40
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no linkagg static agg 43
+    - no linkagg static agg 44
+    - no linkagg static agg 45
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create a static link aggregate and an LACP one with their ports
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            members:
+              - member: 1/1/5
+              - member: 1/1/6
+            type: static
+            size: 4
+            name: to rack 1
+            hash: source-mac
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+            actor_system_priority: 100
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg static agg 40 size 4 hash source-mac', 'linkagg static agg 40 name "to rack 1"', 'linkagg lacp agg 41 size 2 actor admin-key 41 actor system-priority 100', 'linkagg
+            static port 1/1/5 agg 40', 'linkagg static port 1/1/6 agg 40', 'linkagg lacp port 1/1/7 actor admin-key 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg static agg 40 size 4 hash source-mac admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg static agg 40 name "to rack 1"'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 size 2 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg static port 1/1/5 agg 40'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create a static link aggregate and an LACP one with their ports (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            members:
+              - member: 1/1/5
+              - member: 1/1/6
+            type: static
+            size: 4
+            name: to rack 1
+            hash: source-mac
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+            actor_system_priority: 100
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Add a port and change an option
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            members:
+              - member: 1/1/5
+          - agg_id: 41
+            members:
+              - member: 1/1/8
+            hash: destination-ip
+            partner_system_priority: 55
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp agg 41 partner system-priority 55', 'linkagg lacp agg 41 hash destination-ip', 'linkagg lacp port 1/1/8 actor admin-key 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/8 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 size 2 hash destination-ip admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Add a port and change an option (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            members:
+              - member: 1/1/5
+          - agg_id: 41
+            members:
+              - member: 1/1/8
+            hash: destination-ip
+            partner_system_priority: 55
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move a port from one link aggregate to the other
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/6
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg static port 1/1/6', 'linkagg lacp port 1/1/6 actor admin-key 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/6 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg static port 1/1/5 agg 40'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('static port 1/1/6')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move a port from one link aggregate to the other (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/6
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a link aggregate in check mode
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+        state: deleted
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg static port 1/1/5', 'no linkagg static agg 40']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg static port 1/1/5 agg 40'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Leave the type out
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 42
+            size: 2
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('link aggregate 42 needs type')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('agg 42')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give an LACP option to a static link aggregate
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            actor_admin_key: 4
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('cannot have actor_admin_key')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the link aggregates from the switch
+      ale.aos8.aos8_lag_interfaces:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 2
+          - '{''agg_id'': 40, ''members'': [{''member'': ''1/1/5''}], ''type'': ''static'', ''size'': 4, ''name'': ''to rack 1'', ''hash'': ''source-mac'', ''admin_state'': ''enable''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a link aggregate match the task exactly
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp port 1/1/6'' in result.commands'
+          - '''no linkagg lacp port 1/1/8'' in result.commands'
+          - '''no linkagg lacp agg 41 actor system-priority'' in result.commands'
+          - '''linkagg lacp agg 41 hash source-and-destination-ip'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp port 1/1/7 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('lacp port 1/1/[68]')
+          - cli.stdout is not search('system-priority')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a link aggregate match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the size (the link aggregate is created again with its ports)
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            size: 8
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg static port 1/1/5', 'no linkagg static agg 40', 'linkagg static agg 40 size 8 hash source-mac admin-state enable', 'linkagg static agg 40 name "to rack 1"', 'linkagg
+            static port 1/1/5 agg 40']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg static agg 40 size 8 hash source-mac admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg static port 1/1/5 agg 40'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the size (the link aggregate is created again with its ports) (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 40
+            size: 8
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one link aggregate (every other one is removed)
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+            admin_state: disable
+            actor_system_id: 00:20:da:81:d5:b0
+            partner_system_id: 00:20:da:81:d5:b1
+            partner_admin_key: 3
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg static port 1/1/5'' in result.commands'
+          - '''no linkagg static agg 40'' in result.commands'
+          - '''linkagg lacp agg 41 admin-state disable'' in result.commands'
+          - '''linkagg lacp agg 41 partner admin-key 3'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 41 size 2 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 actor system-id 00:20:da:81:d5:b0'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp port 1/1/7 actor admin-key 41'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('linkagg static')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one link aggregate (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+            members:
+              - member: 1/1/7
+            type: lacp
+            size: 2
+            actor_admin_key: 41
+            admin_state: disable
+            actor_system_id: 00:20:da:81:d5:b0
+            partner_system_id: 00:20:da:81:d5:b1
+            partner_admin_key: 3
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use every way to share the traffic
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 1
+            type: static
+            size: 2
+            hash: source-mac
+          - agg_id: 2
+            type: static
+            size: 2
+            hash: destination-mac
+          - agg_id: 3
+            type: static
+            size: 2
+            hash: source-and-destination-mac
+          - agg_id: 4
+            type: static
+            size: 2
+            hash: source-ip
+          - agg_id: 5
+            type: static
+            size: 2
+            hash: destination-ip
+          - agg_id: 6
+            type: static
+            size: 2
+            hash: source-and-destination-ip
+          - agg_id: 7
+            type: static
+            size: 2
+            hash: tunnel-protocol
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['linkagg static agg 1 size 2 hash source-mac', 'linkagg static agg 2 size 2 hash destination-mac', 'linkagg static agg 3 size 2 hash source-and-destination-mac', 'linkagg
+            static agg 4 size 2 hash source-ip', 'linkagg static agg 5 size 2 hash destination-ip', 'linkagg static agg 6 size 2 hash source-and-destination-ip', 'linkagg static agg 7 size 2 hash tunnel-protocol']
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 10
+            members:
+              - member: 1/1/1
+            type: lacp
+            size: 2
+            actor_admin_key: 10
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['linkagg lacp agg 10 size 2 actor admin-key 10', 'linkagg lacp port 1/1/1 actor admin-key 10']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_lag_interfaces:
+        running_config: "linkagg static agg 10 size 4 admin-state enable \nlinkagg static port 1/1/5 agg 10\n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''agg_id'': 10, ''members'': [{''member'': ''1/1/5''}], ''type'': ''static'', ''size'': 4, ''admin_state'': ''enable''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a link aggregate
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp port 1/1/7', 'no linkagg lacp agg 41']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('linkagg lacp')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a link aggregate (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        config:
+          - agg_id: 41
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - linkagg static agg 42 size 2
+      ansible.netcommon.cli_command:
+        command: linkagg static agg 42 size 2
+      changed_when: false
+    - name: Remove every link aggregate
+      ale.aos8.aos8_lag_interfaces:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg static agg 42']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('linkagg')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every link aggregate (run again: nothing changes)'
+      ale.aos8.aos8_lag_interfaces:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no linkagg lacp port 1/1/5
+        - no linkagg lacp port 1/1/6
+        - no linkagg lacp port 1/1/7
+        - no linkagg lacp port 1/1/8
+        - no linkagg lacp port 1/1/9
+        - no linkagg lacp port 1/1/10
+        - no linkagg static port 1/1/5
+        - no linkagg static port 1/1/6
+        - no linkagg static port 1/1/7
+        - no linkagg static port 1/1/8
+        - no linkagg static port 1/1/9
+        - no linkagg static port 1/1/10
+        - no linkagg lacp agg 40
+        - no linkagg lacp agg 41
+        - no linkagg lacp agg 42
+        - no linkagg lacp agg 43
+        - no linkagg lacp agg 44
+        - no linkagg lacp agg 45
+        - no linkagg static agg 40
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no linkagg static agg 43
+        - no linkagg static agg 44
+        - no linkagg static agg 45
+      changed_when: false
+      failed_when: false

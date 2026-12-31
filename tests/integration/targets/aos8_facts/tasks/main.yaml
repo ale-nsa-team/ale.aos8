@@ -40,6 +40,7 @@
           - '''ansible_net_version'' not in result.ansible_facts'
           - result.ansible_facts.ansible_network_resources | length == 2
         fail_msg: '{{ result | to_json }}'
+    # a resource of a later version does not make this case fail
     - name: Collect the basic facts and every resource
       ale.aos8.aos8_facts:
         gather_subset: all
@@ -48,8 +49,7 @@
     - name: Check the result
       ansible.builtin.assert:
         that:
-          - result.ansible_facts.ansible_network_resources.keys() | sort == ['bgp', 'hostname', 'l2_interfaces', 'l3_interfaces', 'ntp', 'ospfv2', 'radius_servers', 'static_routes', 'switch_security', 'trap_managers',
-            'vlans']
+          - (['bfd_global', 'bfd_interfaces', 'bgp', 'bgp_address_family', 'bgp_global', 'evpn_global', 'hostname', 'igmp_snooping', 'interfaces', 'ip_anycast_gateway_mac', 'ip_bfd_admin_state', 'ip_bfd_echo_interval', 'ip_bfd_interface', 'ip_bfd_interface_admin_state', 'ip_bfd_receive', 'ip_bfd_transmit', 'ip_bgp_address_family_evpn', 'ip_bgp_admin_state', 'ip_bgp_autonomous_system', 'ip_bgp_bfd_state', 'ip_bgp_client_to_client_reflection', 'ip_bgp_cluster_id', 'ip_bgp_evpn_fabric_autonomous_system', 'ip_bgp_neighbor', 'ip_bgp_neighbor_activate_evpn', 'ip_bgp_neighbor_admin_state', 'ip_bgp_neighbor_bfd_state', 'ip_bgp_neighbor_ebgp_multihop', 'ip_bgp_neighbor_evpn_nbr_type_fabric', 'ip_bgp_neighbor_remote_as', 'ip_bgp_neighbor_route_reflector_client', 'ip_bgp_neighbor_ttl_security', 'ip_bgp_neighbor_update_source', 'ip_export', 'ip_import', 'ip_interface', 'ip_interface_anycast_gateway_address', 'ip_interface_rtr_port', 'ip_load_bgp', 'ip_load_ospf', 'ip_ospf_admin_state', 'ip_ospf_area', 'ip_ospf_bfd_state', 'ip_ospf_interface', 'ip_ospf_interface_admin_state', 'ip_ospf_interface_area', 'ip_ospf_interface_bfd_state', 'ip_ospf_interface_type', 'ip_ospf_spf_timer', 'ip_pim_interface', 'ip_router_router_id', 'ip_static_route', 'l2_interfaces', 'l3_interfaces', 'lacp_interfaces', 'lag_interfaces', 'linkagg_lacp_agg_actor_admin_key', 'linkagg_lacp_agg_actor_system_id', 'linkagg_lacp_agg_size', 'linkagg_lacp_port_actor_admin_key', 'linkagg_lacp_port_actor_system_id', 'linkagg_static_agg_size', 'linkagg_static_port_agg', 'lldp_global', 'logging_global', 'ntp', 'ospf_interfaces', 'ospfv2', 'prefix_lists', 'radius_servers', 'route_maps', 'service_access', 'service_bgp_evpn', 'service_bgp_evpn_node_type', 'service_bgp_evpn_route_target', 'service_bgp_evpn_site_id_pod_id', 'service_igmp_mld_proxy', 'service_redist_source_vrf', 'service_sap', 'service_spb', 'service_vpls', 'service_vxlan', 'spb_global', 'spb_interfaces', 'spb_ipvpn', 'static_routes', 'switch_security', 'trap_managers', 'vlan_members_tagged', 'vlans', 'vrf', 'vrf_address_family', 'vrrp_interfaces'] | difference(result.ansible_facts.ansible_network_resources.keys()) | length) == 0
           - result.ansible_facts.ansible_net_version | length > 0
         fail_msg: '{{ result | to_json }}'
     - name: Collect only the bgp resource
@@ -181,6 +181,1072 @@
       ansible.builtin.assert:
         that:
           - result.ansible_facts.ansible_network_resources.keys() | list == ['trap_managers']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the vrf resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - vrf
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['vrf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_interface resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_interface
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_interface']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_router_router_id resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_router_router_id
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_router_router_id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_load_bgp resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_load_bgp
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_load_bgp']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_load_ospf resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_load_ospf
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_load_ospf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_static_route resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_static_route
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_static_route']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_interface_rtr_port resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_interface_rtr_port
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_interface_rtr_port']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the vlan_members_tagged resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - vlan_members_tagged
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['vlan_members_tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_transmit resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_transmit
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_transmit']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_receive resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_receive
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_receive']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_echo_interval resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_echo_interval
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_echo_interval']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_bfd_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_bfd_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_bfd_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_interface_type resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_interface_type
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_interface_type']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_interface_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_interface_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_interface_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_interface_bfd_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_interface_bfd_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_interface_bfd_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_interface resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_interface
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_interface']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_interface_area resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_interface_area
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_interface_area']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_spf_timer resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_spf_timer
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_spf_timer']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_ospf_area resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_ospf_area
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_ospf_area']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_interface resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_interface
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_interface']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bfd_interface_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bfd_interface_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bfd_interface_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_static_agg_size resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_static_agg_size
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_static_agg_size']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_static_port_agg resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_static_port_agg
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_static_port_agg']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_lacp_agg_size resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_lacp_agg_size
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_lacp_agg_size']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_lacp_agg_actor_admin_key resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_lacp_agg_actor_admin_key
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_lacp_agg_actor_admin_key']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_lacp_agg_actor_system_id resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_lacp_agg_actor_system_id
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_lacp_agg_actor_system_id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_lacp_port_actor_admin_key resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_lacp_port_actor_admin_key
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_lacp_port_actor_admin_key']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the linkagg_lacp_port_actor_system_id resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - linkagg_lacp_port_actor_system_id
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['linkagg_lacp_port_actor_system_id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_address_family_evpn resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_address_family_evpn
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_address_family_evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_autonomous_system resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_autonomous_system
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_autonomous_system']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_bfd_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_bfd_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_bfd_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_client_to_client_reflection resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_client_to_client_reflection
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_client_to_client_reflection']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_cluster_id resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_cluster_id
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_cluster_id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_evpn_fabric_autonomous_system resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_evpn_fabric_autonomous_system
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_evpn_fabric_autonomous_system']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_activate_evpn resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_activate_evpn
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_activate_evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_admin_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_admin_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_admin_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_bfd_state resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_bfd_state
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_bfd_state']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_ebgp_multihop resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_ebgp_multihop
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_ebgp_multihop']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_evpn_nbr_type_fabric resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_evpn_nbr_type_fabric
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_evpn_nbr_type_fabric']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_remote_as resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_remote_as
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_remote_as']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_route_reflector_client resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_route_reflector_client
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_route_reflector_client']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_ttl_security resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_ttl_security
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_ttl_security']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_bgp_neighbor_update_source resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_bgp_neighbor_update_source
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_bgp_neighbor_update_source']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_import resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_import
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_import']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_export resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_export
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_export']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_pim_interface resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_pim_interface
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_pim_interface']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_vxlan resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_vxlan
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_vxlan']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_vpls resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_vpls
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_vpls']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_access resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_access
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_access']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_sap resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_sap
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_sap']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_bgp_evpn resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_bgp_evpn
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_bgp_evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_bgp_evpn_route_target resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_bgp_evpn_route_target
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_bgp_evpn_route_target']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_bgp_evpn_node_type resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_bgp_evpn_node_type
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_bgp_evpn_node_type']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_bgp_evpn_site_id_pod_id resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_bgp_evpn_site_id_pod_id
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_bgp_evpn_site_id_pod_id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_redist_source_vrf resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_redist_source_vrf
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_redist_source_vrf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_igmp_mld_proxy resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_igmp_mld_proxy
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_igmp_mld_proxy']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_anycast_gateway_mac resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_anycast_gateway_mac
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_anycast_gateway_mac']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ip_interface_anycast_gateway_address resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ip_interface_anycast_gateway_address
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ip_interface_anycast_gateway_address']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the bgp_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - bgp_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['bgp_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the bgp_address_family resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - bgp_address_family
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['bgp_address_family']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the ospf_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - ospf_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['ospf_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the bfd_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - bfd_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['bfd_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the bfd_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - bfd_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['bfd_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the evpn_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - evpn_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['evpn_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the vrf_address_family resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - vrf_address_family
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['vrf_address_family']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the lag_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - lag_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['lag_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the lacp_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - lacp_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['lacp_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the prefix_lists resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - prefix_lists
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['prefix_lists']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the route_maps resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - route_maps
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['route_maps']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the lldp_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - lldp_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['lldp_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the logging_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - logging_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['logging_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the igmp_snooping resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - igmp_snooping
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['igmp_snooping']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the spb_global resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - spb_global
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['spb_global']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the spb_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - spb_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['spb_interfaces']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the service_spb resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - service_spb
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['service_spb']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the spb_ipvpn resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - spb_ipvpn
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['spb_ipvpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Collect only the vrrp_interfaces resource
+      ale.aos8.aos8_facts:
+        gather_subset:
+          - '!all'
+          - '!min'
+        gather_network_resources:
+          - vrrp_interfaces
+      register: result
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.ansible_facts.ansible_network_resources.keys() | list == ['vrrp_interfaces']
         fail_msg: '{{ result | to_json }}'
     - name: Collect only the vlans resource
       ale.aos8.aos8_facts:

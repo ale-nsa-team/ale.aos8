@@ -21,13 +21,14 @@ description:
     on Alcatel-Lucent Enterprise OmniSwitch devices running AOS 8.
   - The module loads the BGP software (C(ip load bgp)) when it is not loaded yet.
   - The BGP configuration is one object, so C(replaced) and C(overridden) do the same thing.
-  - The autonomous system number cannot be removed. C(deleted) disables BGP and removes the neighbors.
+  - Without O(config), C(deleted) disables BGP and removes the neighbors. It keeps the autonomous system number.
+    M(ale.aos8.aos8_bgp_global) puts it back to its default value.
 version_added: 1.0.0
 author:
   - Maxime Descloux (@MaximeALE)
   - Mathias Guillemot (@mathias-gt)
 notes:
-  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
   - After a change, the configuration is saved to flash with C(write memory flash-synchro), unless C(ansible_aos_write_memory_flash)
     is set to C(false). Saving needs C(ansible_command_timeout) to be 60 seconds or more.

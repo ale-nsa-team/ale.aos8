@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -14,6 +13,7 @@ The aos8_static_routes config class
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.config.base import (
     Aos8ResourceBase,
     quote,
+    vrf_prefix,
 )
 
 
@@ -21,18 +21,24 @@ class Static_routes(Aos8ResourceBase):
     """The aos8_static_routes config class"""
 
     RESOURCE = "static_routes"
+    # VRFs of the task
+    vrfs = ()
 
     def flatten(self, config):
         items = []
         for entry in config or []:
+            vrf = None if entry.get("vrf") == "default" else entry.get("vrf")
+            if entry.get("vrf") and not entry.get("routes"):
+                # only used to remove every route of the VRF
+                items.append({"vrf_name": vrf, "dest": None})
             for route in entry.get("routes") or []:
                 hops = route.get("next_hops") or []
                 if not hops:
                     # only used to remove every next hop of a destination
-                    items.append({"dest": route["dest"]})
+                    items.append({"vrf_name": vrf, "dest": route["dest"]})
                 for hop in hops:
                     item = dict((k, v) for k, v in hop.items() if v is not None)
-                    item["dest"] = route["dest"]
+                    item.update(vrf_name=vrf, dest=route["dest"])
                     items.append(item)
         return items
 
@@ -45,10 +51,21 @@ class Static_routes(Aos8ResourceBase):
         return None
 
     def item_key(self, item):
-        return (item["dest"], self._target(item))
+        return (item["vrf_name"], item["dest"], self._target(item))
 
     def item_scope(self, item):
-        return item["dest"]
+        return (item["vrf_name"], item["dest"])
+
+    def is_protected(self, item):
+        """The routes of a VRF that the task does not name stay, also in the default VRF."""
+        return item["vrf_name"] not in self.vrfs
+
+    def build_commands(self, state, want, have):
+        # a task without any entry is for the default VRF
+        self.vrfs = set(item["vrf_name"] for item in want) or set([None])
+        if state != "deleted":
+            want = [item for item in want if item["dest"] is not None]
+        return super(Static_routes, self).build_commands(state, want, have)
 
     def comparable(self, item):
         result = dict((k, v) for k, v in item.items() if v is not None)
@@ -56,8 +73,10 @@ class Static_routes(Aos8ResourceBase):
         return result
 
     def matches_delete(self, want, have):
+        if want["dest"] is None:
+            return want["vrf_name"] == have["vrf_name"]
         if self._target(want) is None:
-            return want["dest"] == have["dest"]
+            return self.item_scope(want) == self.item_scope(have)
         return self.item_key(want) == self.item_key(have)
 
     def validate(self, item):
@@ -75,7 +94,11 @@ class Static_routes(Aos8ResourceBase):
         if have:
             # tag and name cannot be cleared on an existing route: create it again
             commands.extend(self.delete_commands(have))
-        command = "ip static-route %s %s" % (want["dest"], self._target(want))
+        command = "%sip static-route %s %s" % (
+            vrf_prefix(want),
+            want["dest"],
+            self._target(want),
+        )
         if want.get("tag"):
             command += " tag %s" % want["tag"]
         if want.get("description"):
@@ -86,4 +109,5 @@ class Static_routes(Aos8ResourceBase):
         return commands
 
     def delete_commands(self, have):
-        return ["no ip static-route %s %s" % (have["dest"], self._target(have))]
+        values = (vrf_prefix(have), have["dest"], self._target(have))
+        return ["%sno ip static-route %s %s" % values]

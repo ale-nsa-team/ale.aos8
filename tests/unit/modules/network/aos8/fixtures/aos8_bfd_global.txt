@@ -1,0 +1,12 @@
+! BFD:
+ip bfd interface "t20" 
+ip bfd interface "t20" transmit 300
+ip bfd transmit 200
+ip bfd multiplier 4
+ip bfd admin-state enable
+
+! VRF:
+vrf create RED
+! BFD:
+vrf RED ip bfd interface "r20" 
+vrf RED ip bfd admin-state enable

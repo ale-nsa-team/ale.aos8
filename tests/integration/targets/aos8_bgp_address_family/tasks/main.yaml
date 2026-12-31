@@ -1,0 +1,1214 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - ip load bgp
+    - vrf default
+    - ip bgp admin-state disable
+    - no ip bgp neighbor 10.10.10.21
+    - no ip bgp neighbor 10.10.10.22
+    - no ip bgp neighbor 10.10.10.23
+    - ip bgp cluster-id 0.0.0.0
+    - no ip bgp client-to-client reflection
+    - no ip bgp evpn-fabric-autonomous-system
+    - no ip bgp address-family evpn
+    - ip bgp bfd-state disable
+    - ip bgp autonomous-system 1
+    - ip bgp autonomous-system 65001
+    - ip bgp address-family evpn
+    - no ip bgp network 10.50.0.0 255.255.0.0
+    - no ip bgp network 10.51.0.0 255.255.0.0
+    - no ip bgp aggregate-address 10.60.0.0 255.252.0.0
+    - no ip bgp maximum-paths
+    - no ip bgp dampening
+    - ip bgp dampening half-life 300 reuse 200 suppress 300 max-suppress-time 1800
+    - no ip redist local into bgp all-routes
+    - no ip redist static into bgp all-routes
+    - no ip redist rip into bgp all-routes
+    - no ip redist ospf into bgp all-routes
+    - no ip redist isis into bgp all-routes
+    - no ip redist spb-mgmt into bgp all-routes
+    - no ip redist import into bgp all-routes
+    - no ip bgp policy route-map "RMIN" 1
+    - no ip bgp policy route-map "RMOUT" 1
+    - no ip bgp policy prefix-list "PLIN" 10.0.0.0 255.0.0.0
+    - no ip bgp policy prefix-list "PLOUT" 10.0.0.0 255.0.0.0
+    - no ip bgp policy aspath-list "ASL" "65001"
+    - no ip route-map "RM VAL"
+    - vrf default
+    - no vrf RED
+    - no ip bgp address-family evpn
+    - vrf create RED
+    - vrf default
+    - ip route-map "RM VAL" sequence-number 10 action permit
+    - ip bgp policy route-map "RMIN" 1
+    - ip bgp policy route-map "RMOUT" 1
+    - ip bgp policy prefix-list "PLIN" 10.0.0.0 255.0.0.0
+    - ip bgp policy prefix-list "PLOUT" 10.0.0.0 255.0.0.0
+    - ip bgp policy aspath-list "ASL" "65001"
+    - ip bgp neighbor 10.10.10.21
+    - ip bgp neighbor 10.10.10.22
+    - ip bgp neighbor 10.10.10.23
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Announce the routes of other protocols, a network and an aggregate
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: local
+                  route_map: RM VAL
+                - protocol: static
+              networks:
+                - prefix: 10.50.0.0/16
+                  metric: 50
+                  community: 65001:100
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  summary_only: true
+                  admin_state: enable
+            - afi: ipv4
+              safi: unicast
+              vrf: RED
+              redistribute:
+                - protocol: import
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp aggregate-address 10.60.0.0 255.252.0.0', 'ip bgp aggregate-address 10.60.0.0 255.252.0.0 summary-only', 'ip bgp aggregate-address 10.60.0.0 255.252.0.0 admin-state
+            enable', 'ip bgp network 10.50.0.0 255.255.0.0', 'ip bgp network 10.50.0.0 255.255.0.0 community 65001:100', 'ip bgp network 10.50.0.0 255.255.0.0 metric 50', 'ip bgp network 10.50.0.0 255.255.0.0
+            admin-state enable', 'ip redist local into bgp route-map "RM VAL" admin-state enable', 'ip redist static into bgp all-routes admin-state enable', 'vrf RED ip redist import into bgp all-routes
+            admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 summary-only'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 community 65001:100'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 metric 50'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce the routes of other protocols, a network and an aggregate (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: local
+                  route_map: RM VAL
+                - protocol: static
+              networks:
+                - prefix: 10.50.0.0/16
+                  metric: 50
+                  community: 65001:100
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  summary_only: true
+                  admin_state: enable
+            - afi: ipv4
+              safi: unicast
+              vrf: RED
+              redistribute:
+                - protocol: import
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change one route and add another one
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              networks:
+                - prefix: 10.50.0.0/16
+                  metric: 60
+                  local_preference: 200
+                - prefix: 10.51.0.0/16
+                  admin_state: disable
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  as_set: true
+                  community: no-export
+                  local_preference: 300
+                  metric: 40
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp aggregate-address 10.60.0.0 255.252.0.0 as-set', 'ip bgp aggregate-address 10.60.0.0 255.252.0.0 community no-export', 'ip bgp aggregate-address 10.60.0.0 255.252.0.0
+            local-preference 300', 'ip bgp aggregate-address 10.60.0.0 255.252.0.0 metric 40', 'ip bgp network 10.50.0.0 255.255.0.0 local-preference 200', 'ip bgp network 10.50.0.0 255.255.0.0 metric 60',
+            'ip bgp network 10.51.0.0 255.255.0.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 as-set'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 community no-export'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 local-preference 300'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 metric 40'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 community 65001:100'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 local-preference 200'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 metric 60'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.51.0.0 255.255.0.0'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bgp network 10.51.0.0 255.255.0.0 admin-state')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change one route and add another one (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              networks:
+                - prefix: 10.50.0.0/16
+                  metric: 60
+                  local_preference: 200
+                - prefix: 10.51.0.0/16
+                  admin_state: disable
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  as_set: true
+                  community: no-export
+                  local_preference: 300
+                  metric: 40
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Select the routes of a neighbor with the policies of BGP
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  route_map:
+                    inbound: RMIN
+                    outbound: RMOUT
+                  prefix_list:
+                    inbound: PLIN
+                    outbound: PLOUT
+                  filter_list:
+                    inbound: ASL
+                    outbound: ASL
+                  next_hop_self: true
+                  maximum_prefix: 1000
+                - neighbor_address: 10.10.10.22
+                  default_originate: true
+                  soft_reconfiguration: false
+                  remove_private_as: true
+                  allowas_in: 1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.21 maximum-prefix 1000', 'ip bgp neighbor 10.10.10.21 next-hop-self', 'ip bgp neighbor 10.10.10.21 in-aspathlist "ASL"', 'ip bgp neighbor 10.10.10.21
+            out-aspathlist "ASL"', 'ip bgp neighbor 10.10.10.21 in-prefixlist "PLIN"', 'ip bgp neighbor 10.10.10.21 out-prefixlist "PLOUT"', 'ip bgp neighbor 10.10.10.21 route-map "RMIN" in', 'ip bgp neighbor
+            10.10.10.21 route-map "RMOUT" out', 'ip bgp neighbor 10.10.10.22 allow-as-in 1', 'ip bgp neighbor 10.10.10.22 remove-private-as', 'no ip bgp neighbor 10.10.10.22 soft-reconfiguration', 'ip bgp
+            neighbor 10.10.10.22 default-originate']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 maximum-prefix 1000'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 next-hop-self'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 in-aspathlist ASL'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 out-aspathlist ASL'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 in-prefixlist PLIN'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 out-prefixlist PLOUT'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 route-map RMIN in'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 route-map RMOUT out'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 allow-as-in 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 remove-private-as'' in cli.stdout_lines | map(''trim'')'
+          - '''no ip bgp neighbor 10.10.10.22 soft-reconfiguration'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 default-originate'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Select the routes of a neighbor with the policies of BGP (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  route_map:
+                    inbound: RMIN
+                    outbound: RMOUT
+                  prefix_list:
+                    inbound: PLIN
+                    outbound: PLOUT
+                  filter_list:
+                    inbound: ASL
+                    outbound: ASL
+                  next_hop_self: true
+                  maximum_prefix: 1000
+                - neighbor_address: 10.10.10.22
+                  default_originate: true
+                  soft_reconfiguration: false
+                  remove_private_as: true
+                  allowas_in: 1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use every path of the same cost, and slow down the routes that are not stable
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              maximum_paths: true
+              dampening:
+                half_life: 200
+                reuse: 150
+                suppress: 400
+                max_suppress_time: 1000
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp maximum-paths', 'ip bgp dampening half-life 200 reuse 150 suppress 400 max-suppress-time 1000', 'ip bgp dampening']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp maximum-paths'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp dampening half-life 200 reuse 150 suppress 400 max-suppress-time 1000'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp dampening'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Use every path of the same cost, and slow down the routes that are not stable (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              maximum_paths: true
+              dampening:
+                half_life: 200
+                reuse: 150
+                suppress: 400
+                max_suppress_time: 1000
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Dampening with its default values
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              dampening:
+                set: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp dampening', 'ip bgp dampening half-life 300 reuse 200 suppress 300 max-suppress-time 1800', 'ip bgp dampening']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp dampening'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('half-life')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Dampening with its default values (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              dampening:
+                set: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Stop an aggregate without removing it
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              networks:
+                - prefix: 10.50.0.0/16
+                  admin_state: enable
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp aggregate-address 10.60.0.0 255.252.0.0 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp aggregate-address 10.60.0.0 255.252.0.0 metric 40'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('aggregate-address .* admin-state')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Stop an aggregate without removing it (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              networks:
+                - prefix: 10.50.0.0/16
+                  admin_state: enable
+              aggregate_address:
+                - prefix: 10.60.0.0/14
+                  admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the metric in check mode
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              networks:
+                - prefix: 10.50.0.0/16
+                  metric: 70
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp network 10.50.0.0 255.255.0.0 metric 70']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp network 10.50.0.0 255.255.0.0 metric 60'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the IPv4 address family from the switch
+      ale.aos8.aos8_bgp_address_family:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered.address_family | length == 2
+          - 'result.gathered.address_family[0].networks == [{''prefix'': ''10.50.0.0/16'', ''metric'': 60, ''local_preference'': 200, ''community'': ''65001:100'', ''admin_state'': ''enable''}, {''prefix'':
+            ''10.51.0.0/16'', ''admin_state'': ''disable''}]'
+          - 'result.gathered.address_family[0].neighbors[0] == {''neighbor_address'': ''10.10.10.21'', ''activate'': True, ''route_map'': {''inbound'': ''RMIN'', ''outbound'': ''RMOUT''}, ''prefix_list'':
+            {''inbound'': ''PLIN'', ''outbound'': ''PLOUT''}, ''filter_list'': {''inbound'': ''ASL'', ''outbound'': ''ASL''}, ''next_hop_self'': True, ''maximum_prefix'': 1000}'
+          - 'result.gathered.address_family[0].neighbors[1] == {''neighbor_address'': ''10.10.10.22'', ''activate'': True, ''default_originate'': True, ''soft_reconfiguration'': False, ''remove_private_as'':
+            True, ''allowas_in'': 1}'
+          - result.gathered.address_family[0].maximum_paths
+          - result.gathered.address_family[0].dampening.set
+          - 'result.gathered.address_family[1] == {''afi'': ''ipv4'', ''safi'': ''unicast'', ''vrf'': ''RED'', ''redistribute'': [{''protocol'': ''import'', ''admin_state'': ''enable''}]}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Announce every protocol
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: rip
+                  admin_state: disable
+                - protocol: ospf
+                  admin_state: enable
+                - protocol: isis
+                  admin_state: enable
+                - protocol: spb-mgmt
+                  admin_state: enable
+                - protocol: import
+                  admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip redist rip into bgp all-routes admin-state disable', 'ip redist ospf into bgp all-routes admin-state enable', 'ip redist isis into bgp all-routes admin-state enable',
+            'ip redist spb-mgmt into bgp all-routes admin-state enable', 'ip redist import into bgp all-routes admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip redist rip into bgp all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist ospf into bgp all-routes admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist isis into bgp all-routes admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist spb-mgmt into bgp all-routes admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist import into bgp all-routes admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist local into bgp route-map "RM VAL" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce every protocol (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: rip
+                  admin_state: disable
+                - protocol: ospf
+                  admin_state: enable
+                - protocol: isis
+                  admin_state: enable
+                - protocol: spb-mgmt
+                  admin_state: enable
+                - protocol: import
+                  admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make the IPv4 address family match the task exactly in the default VRF
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: local
+                  route_map: RM VAL
+              networks:
+                - prefix: 10.50.0.0/16
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: false
+                  next_hop_self: true
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip redist static into bgp all-routes'' in result.commands'
+          - '''no ip bgp network 10.51.0.0 255.255.0.0'' in result.commands'
+          - '''no ip bgp aggregate-address 10.60.0.0 255.252.0.0'' in result.commands'
+          - '''no ip bgp maximum-paths'' in result.commands'
+          - '''no ip bgp dampening'' in result.commands'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 metric 0'' in result.commands'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 local-preference 0'' in result.commands'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 community none'' in result.commands'
+          - '''ip bgp neighbor 10.10.10.21 maximum-prefix 5000'' in result.commands'
+          - '''ip bgp neighbor 10.10.10.21 in-prefixlist none'' in result.commands'
+          - '''no ip bgp neighbor 10.10.10.21 route-map in'' in result.commands'
+          - '''no ip bgp neighbor 10.10.10.21 activate-ipv4'' in result.commands'
+          - '''no ip bgp neighbor 10.10.10.22 allow-as-in'' in result.commands'
+          - '''ip bgp neighbor 10.10.10.22 soft-reconfiguration'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp network 10.50.0.0 255.255.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp network 10.50.0.0 255.255.0.0 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 next-hop-self'' in cli.stdout_lines | map(''trim'')'
+          - '''no ip bgp neighbor 10.10.10.21 activate-ipv4'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.51.0.0')
+          - cli.stdout is not search('aggregate')
+          - cli.stdout is not search('metric')
+          - cli.stdout is not search('maximum-p')
+          - cli.stdout is not search('dampening')
+          - cli.stdout is not search('neighbor .*(list|route-map)')
+          - cli.stdout is not search('allow-as-in')
+          - cli.stdout is not search('soft-rec')
+          - cli.stdout is not search('default-originate')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the IPv4 address family match the task exactly in the default VRF (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              redistribute:
+                - protocol: local
+                  route_map: RM VAL
+              networks:
+                - prefix: 10.50.0.0/16
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: false
+                  next_hop_self: true
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the options of IPv4 to EVPN
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              networks:
+                - prefix: 10.1.0.0/16
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('only with afi ipv4')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a name with a space
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              neighbors:
+                - neighbor_address: 10.10.10.22
+                  route_map:
+                    inbound: RM IN
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('has a space')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a BGP policy that does not exist
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              neighbors:
+                - neighbor_address: 10.10.10.22
+                  route_map:
+                    inbound: NOTHERE
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('NOTHERE')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Remove the IPv4 configuration of one VRF
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              vrf: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip redist import into bgp all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip redist local into bgp route-map "RM VAL" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrf RED ip redist')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the IPv4 configuration of one VRF (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+              vrf: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the IPv4 configuration of the default VRF
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip redist local into bgp route-map "RM VAL"', 'no ip bgp network 10.50.0.0 255.255.0.0', 'no ip bgp neighbor 10.10.10.21 next-hop-self', 'ip bgp neighbor 10.10.10.21
+            activate-ipv4']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('network')
+          - cli.stdout is not search('next-hop')
+          - cli.stdout is not search('activate-ipv4')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the IPv4 configuration of the default VRF (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: ipv4
+              safi: unicast
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Enable the EVPN address family and activate it for two neighbors
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: true
+                - neighbor_address: 10.10.10.22
+                  activate: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp address-family evpn', 'ip bgp neighbor 10.10.10.21 activate-evpn', 'ip bgp neighbor 10.10.10.22 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp address-family evpn'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable the EVPN address family and activate it for two neighbors (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: true
+                - neighbor_address: 10.10.10.22
+                  activate: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a neighbor that has it and a new one in the same list
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                - neighbor_address: 10.10.10.23
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.23 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.23 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give a neighbor that has it and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                - neighbor_address: 10.10.10.23
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Deactivate it for a neighbor
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.23
+                  activate: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp neighbor 10.10.10.23 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bgp neighbor 10.10.10.23 activate-evpn')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Deactivate it for a neighbor (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.23
+                  activate: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Deactivate it for a neighbor in check mode
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: false
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp neighbor 10.10.10.21 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a neighbor that does not exist
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 9.9.9.9
+                  activate: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('BGP neighbor 9.9.9.9 does not exist')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp address-family evpn'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the address families from the switch
+      ale.aos8.aos8_bgp_address_family:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''address_family'': [{''afi'': ''l2vpn'', ''safi'': ''evpn'', ''neighbors'': [{''neighbor_address'': ''10.10.10.21'', ''activate'': True}, {''neighbor_address'': ''10.10.10.22'',
+            ''activate'': True}]}]}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep it for one neighbor only
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.22
+                  activate: true
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp neighbor 10.10.10.21 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp address-family evpn'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bgp neighbor 10.10.10.21 activate-evpn')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep it for one neighbor only (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.22
+                  activate: true
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep it for another neighbor only, overridden state
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: true
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp neighbor 10.10.10.22 activate-evpn', 'ip bgp neighbor 10.10.10.21 activate-evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp address-family evpn'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.21 activate-evpn'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bgp neighbor 10.10.10.22 activate-evpn')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep it for another neighbor only, overridden state (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 10.10.10.21
+                  activate: true
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+              neighbors:
+                - neighbor_address: 1.1.1.1
+                  activate: true
+              vrf: RED
+            - afi: ipv4
+              safi: unicast
+              vrf: RED
+              redistribute:
+                - protocol: local
+              neighbors:
+                - neighbor_address: 1.1.1.1
+                  next_hop_self: true
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf RED ip bgp address-family evpn', 'vrf RED ip bgp neighbor 1.1.1.1 activate-evpn', 'vrf RED ip bgp neighbor 1.1.1.1 next-hop-self', 'vrf RED ip redist local into bgp
+            all-routes admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_bgp_address_family:
+        running_config: |
+          ip bgp address-family evpn
+          ip bgp neighbor 1.1.1.1 activate-evpn
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''address_family'': [{''afi'': ''l2vpn'', ''safi'': ''evpn'', ''neighbors'': [{''neighbor_address'': ''1.1.1.1'', ''activate'': True}]}]}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the EVPN address family
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp neighbor 10.10.10.21 activate-evpn', 'no ip bgp address-family evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('evpn')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the EVPN address family (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        config:
+          address_family:
+            - afi: l2vpn
+              safi: evpn
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip bgp address-family evpn
+      ansible.netcommon.cli_command:
+        command: ip bgp address-family evpn
+      changed_when: false
+    - name: Remove every address family
+      ale.aos8.aos8_bgp_address_family:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip bgp address-family evpn']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('evpn')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every address family (run again: nothing changes)'
+      ale.aos8.aos8_bgp_address_family:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip bgp admin-state disable
+        - no ip bgp neighbor 10.10.10.21
+        - no ip bgp neighbor 10.10.10.22
+        - no ip bgp neighbor 10.10.10.23
+        - ip bgp cluster-id 0.0.0.0
+        - no ip bgp client-to-client reflection
+        - no ip bgp evpn-fabric-autonomous-system
+        - no ip bgp address-family evpn
+        - ip bgp bfd-state disable
+        - ip bgp autonomous-system 1
+        - no ip bgp network 10.50.0.0 255.255.0.0
+        - no ip bgp network 10.51.0.0 255.255.0.0
+        - no ip bgp aggregate-address 10.60.0.0 255.252.0.0
+        - no ip bgp maximum-paths
+        - no ip bgp dampening
+        - ip bgp dampening half-life 300 reuse 200 suppress 300 max-suppress-time 1800
+        - no ip redist local into bgp all-routes
+        - no ip redist static into bgp all-routes
+        - no ip redist rip into bgp all-routes
+        - no ip redist ospf into bgp all-routes
+        - no ip redist isis into bgp all-routes
+        - no ip redist spb-mgmt into bgp all-routes
+        - no ip redist import into bgp all-routes
+        - no ip bgp policy route-map "RMIN" 1
+        - no ip bgp policy route-map "RMOUT" 1
+        - no ip bgp policy prefix-list "PLIN" 10.0.0.0 255.0.0.0
+        - no ip bgp policy prefix-list "PLOUT" 10.0.0.0 255.0.0.0
+        - no ip bgp policy aspath-list "ASL" "65001"
+        - no ip route-map "RM VAL"
+        - vrf default
+        - no vrf RED
+      changed_when: false
+      failed_when: false

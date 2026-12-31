@@ -1,0 +1,11 @@
+! VLAN:
+vlan 1 admin-state enable
+vlan 20-22 admin-state enable
+vlan 20 members port 1/1/5-6 tagged
+vlan 20 members port 1/1/25A tagged
+vlan 20 members linkagg 5 tagged
+vlan 21 members port 1/1/5-6 tagged
+vlan 22 members port 1/1/5 tagged
+vlan 22 members port 1/1/9 untagged
+
+! VLAN Stacking:

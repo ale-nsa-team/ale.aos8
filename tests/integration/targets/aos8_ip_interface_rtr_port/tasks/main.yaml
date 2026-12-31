@@ -1,0 +1,503 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip interface "rp100"
+    - no ip interface "rp101"
+    - no ip interface "rp 103"
+    - no ip interface "rp104"
+    - no ip interface "rp105"
+    - no ip interface "rpbad"
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - linkagg lacp agg 7 size 2 actor admin-key 7
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create router ports on a port, on a link aggregate and in a VRF
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.1
+            mask: 255.255.255.0
+            port: 1/1/5
+            tag_mode: untagged
+          - if_name: rp101
+            vlan: 4081
+            address: 10.41.0.1
+            mask: 255.255.255.0
+            linkagg: 7
+            tag_mode: tagged
+          - if_name: rp102
+            vlan: 4082
+            vrf_name: RED
+            address: 10.42.0.1
+            mask: 255.255.255.0
+            port: 1/1/6
+            tag_mode: untagged
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "rp100" address 10.40.0.1 mask 255.255.255.0 vlan 4080 rtr-port port 1/1/5 untagged', 'ip interface "rp101" address 10.41.0.1 mask 255.255.255.0 vlan 4081 rtr-port
+            linkagg 7 tagged', 'vrf RED ip interface "rp102" address 10.42.0.1 mask 255.255.255.0 vlan 4082 rtr-port port 1/1/6 untagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "rp100" address 10.40.0.1 mask 255.255.255.0 vlan 4080 rtr-port port 1/1/5 untagged')
+          - cli.stdout is search('ip interface "rp101" address 10.41.0.1 mask 255.255.255.0 vlan 4081 rtr-port linkagg 7 tagged')
+          - cli.stdout is search('vrf RED ip interface "rp102" address 10.42.0.1 mask 255.255.255.0 vlan 4082 rtr-port port 1/1/6 untagged')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create router ports on a port, on a link aggregate and in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.1
+            mask: 255.255.255.0
+            port: 1/1/5
+            tag_mode: untagged
+          - if_name: rp101
+            vlan: 4081
+            address: 10.41.0.1
+            mask: 255.255.255.0
+            linkagg: 7
+            tag_mode: tagged
+          - if_name: rp102
+            vlan: 4082
+            vrf_name: RED
+            address: 10.42.0.1
+            mask: 255.255.255.0
+            port: 1/1/6
+            tag_mode: untagged
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the address of a router port
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/5
+            tag_mode: untagged
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "rp100" address 10.40.0.2 mask 255.255.255.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "rp100" address 10.40.0.2 mask 255.255.255.0 vlan 4080 rtr-port port 1/1/5 untagged')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the address of a router port (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/5
+            tag_mode: untagged
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move a router port to another port (the interface is created again)
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "rp100"', 'ip interface "rp100" address 10.40.0.2 mask 255.255.255.0 vlan 4080 rtr-port port 1/1/8 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "rp100" address 10.40.0.2 mask 255.255.255.0 vlan 4080 rtr-port port 1/1/8 tagged')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move a router port to another port (the interface is created again) (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing router port and a new one in the same list
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+            port_type: port
+            default: true
+            ifindex: 99
+          - if_name: rp 103
+            vlan: 4083
+            address: 10.43.0.1/30
+            port: 1/1/9
+            tag_mode: untagged
+          - if_name: rp101
+            vlan: 4081
+            linkagg: 7
+            port_type: linkagg
+            tag_mode: tagged
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "rp 103" address 10.43.0.1 mask 255.255.255.252 vlan 4083 rtr-port port 1/1/9 untagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "rp 103" address 10.43.0.1 mask 255.255.255.252 vlan 4083')
+          - cli.stdout is search('"rp101" address 10.41.0.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing router port and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+            port_type: port
+            default: true
+            ifindex: 99
+          - if_name: rp 103
+            vlan: 4083
+            address: 10.43.0.1/30
+            port: 1/1/9
+            tag_mode: untagged
+          - if_name: rp101
+            vlan: 4081
+            linkagg: 7
+            port_type: linkagg
+            tag_mode: tagged
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a router port in check mode
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp104
+            vlan: 4084
+            port: 1/1/10
+            tag_mode: untagged
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "rp104" vlan 4084 rtr-port port 1/1/10 untagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('rp104')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a router port without a port
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp104
+            vlan: 4084
+            tag_mode: untagged
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('needs vlan, tag_mode and either port or linkagg')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('rp104')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a VLAN that exists
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rpbad
+            vlan: 10
+            address: 10.45.0.1
+            mask: 255.255.255.0
+            port: 1/1/10
+            tag_mode: untagged
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1 mask 255.255.255.0 vlan 10')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the router ports from the switch
+      ale.aos8.aos8_ip_interface_rtr_port:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp100') | first).port == '1/1/8'
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp100') | first).tag_mode == 'tagged'
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp101') | first).linkagg == 7
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp101') | first).port_type == 'linkagg'
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp102') | first).vrf_name == 'RED'
+          - (result.gathered | selectattr('if_name', 'equalto', 'rp102') | first).ifindex > 0
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only rp100 (every other router port is removed)
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip interface "rp101"'' in result.commands'
+          - '''vrf RED no ip interface "rp102"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('rp101')
+          - cli.stdout is not search('rp102')
+          - cli.stdout is not search('rp 103')
+          - cli.stdout is search('"rp100" address 10.40.0.2')
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1 mask 255.255.255.0 vlan 10')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only rp100 (every other router port is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+            vlan: 4080
+            address: 10.40.0.2
+            mask: 255.255.255.0
+            port: 1/1/8
+            tag_mode: tagged
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command for a router port without connecting to the switch
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: uplink
+            vlan: 4000
+            address: 10.0.0.1/31
+            linkagg: 1
+            tag_mode: untagged
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip interface "uplink" address 10.0.0.1 mask 255.255.255.254 vlan 4000 rtr-port linkagg 1 untagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_interface_rtr_port:
+        running_config: |
+          ip interface "users" address 10.20.0.1 mask 255.255.255.0 vlan 20 ifindex 1
+          ip interface "uplink" address 10.44.0.1 mask 255.255.255.0 vlan 4084 rtr-port linkagg 7 untagged ifindex 12
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''if_name'': ''uplink'', ''port_type'': ''linkagg'', ''tag_mode'': ''untagged'', ''vlan'': 4084, ''linkagg'': 7, ''address'': ''10.44.0.1'', ''mask'': ''255.255.255.0'',
+            ''ifindex'': 12}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a router port
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "rp100"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('rp100')
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a router port (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        config:
+          - if_name: rp100
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip interface "rp105" vlan 4085 rtr-port port 1/1/9 untagged
+      ansible.netcommon.cli_command:
+        command: ip interface "rp105" vlan 4085 rtr-port port 1/1/9 untagged
+      changed_when: false
+    - name: Remove every router port
+      ale.aos8.aos8_ip_interface_rtr_port:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "rp105"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('rtr-port')
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every router port (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface_rtr_port:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip interface "rp100"
+        - no ip interface "rp101"
+        - no ip interface "rp 103"
+        - no ip interface "rp104"
+        - no ip interface "rp105"
+        - no ip interface "rpbad"
+        - no vrf RED
+        - no linkagg lacp agg 7
+      changed_when: false
+      failed_when: false

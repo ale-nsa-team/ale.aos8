@@ -1,0 +1,404 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - lldp transmit interval 30
+    - lldp transmit hold-multiplier 4
+    - lldp reinit delay 2
+    - lldp nearest-bridge chassis lldpdu tx-and-rx
+    - lldp nearest-bridge chassis tlv management management-address disable
+    - lldp nearest-bridge chassis tlv management port-description disable
+    - lldp nearest-bridge chassis tlv management system-description disable
+    - lldp nearest-bridge chassis tlv management system-name disable
+    - lldp nearest-bridge chassis tlv management system-capabilities enable
+    - lldp nearest-bridge chassis tlv dot1 port-vlan disable
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Announce the name, the description and the address of the switch
+      ale.aos8.aos8_lldp_global:
+        config:
+          tlv_select:
+            system_name: true
+            system_description: true
+            port_description: true
+            management_address: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp nearest-bridge chassis tlv management management-address enable', 'lldp nearest-bridge chassis tlv management port-description enable', 'lldp nearest-bridge chassis
+            tlv management system-description enable', 'lldp nearest-bridge chassis tlv management system-name enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp nearest-bridge chassis tlv management management-address enable'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp nearest-bridge chassis tlv management port-description enable system-name enable system-description enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce the name, the description and the address of the switch (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        config:
+          tlv_select:
+            system_name: true
+            system_description: true
+            port_description: true
+            management_address: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the timers
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: true
+          timer: 40
+          hold_multiplier: 6
+          reinit: 4
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp transmit interval 40', 'lldp transmit hold-multiplier 6', 'lldp reinit delay 4']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp transmit interval 40'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp transmit hold-multiplier 6'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp reinit delay 4'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp nearest-bridge chassis tlv management management-address enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the timers (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: true
+          timer: 40
+          hold_multiplier: 6
+          reinit: 4
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Announce the VLANs, and no longer the capabilities
+      ale.aos8.aos8_lldp_global:
+        config:
+          tlv_select:
+            port_vlan: true
+            vlan_name: true
+            system_capabilities: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp nearest-bridge chassis tlv management system-capabilities disable', 'lldp nearest-bridge chassis tlv dot1 port-vlan enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp nearest-bridge chassis tlv dot1 vlan-name enable port-vlan enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('system-capabilities disable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce the VLANs, and no longer the capabilities (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        config:
+          tlv_select:
+            port_vlan: true
+            vlan_name: true
+            system_capabilities: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give two values to the VLAN information
+      ale.aos8.aos8_lldp_global:
+        config:
+          tlv_select:
+            port_vlan: true
+            vlan_name: false
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('must have the same value')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a timer that AOS does not have
+      ale.aos8.aos8_lldp_global:
+        config:
+          timer: 4
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('timer goes from 5 to 32768')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable LLDP in check mode
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: false
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp nearest-bridge chassis lldpdu disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('lldpdu')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the LLDP configuration from the switch
+      ale.aos8.aos8_lldp_global:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''timer'': 40, ''hold_multiplier'': 6, ''reinit'': 4, ''tlv_select'': {''management_address'': True, ''port_description'': True, ''system_capabilities'': False, ''system_description'':
+            True, ''system_name'': True, ''port_vlan'': True, ''vlan_name'': True}}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - lldp nearest-bridge port 1/1/20 lldpdu disable
+      ansible.netcommon.cli_command:
+        command: lldp nearest-bridge port 1/1/20 lldpdu disable
+      changed_when: false
+    - name: Keep the setting of a port when nothing changes
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: true
+          timer: 40
+          tlv_select:
+            system_name: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp nearest-bridge port 1/1/20 lldpdu disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Make the LLDP configuration match the task exactly
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: false
+          timer: 60
+          tlv_select:
+            system_name: true
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp nearest-bridge chassis lldpdu disable', 'lldp transmit interval 60', 'lldp transmit hold-multiplier 4', 'lldp reinit delay 2', 'lldp nearest-bridge chassis tlv management
+            management-address disable', 'lldp nearest-bridge chassis tlv management port-description disable', 'lldp nearest-bridge chassis tlv management system-capabilities enable', 'lldp nearest-bridge
+            chassis tlv management system-description disable', 'lldp nearest-bridge chassis tlv dot1 port-vlan disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp nearest-bridge chassis lldpdu disable'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp transmit interval 60'' in cli.stdout_lines | map(''trim'')'
+          - '''lldp nearest-bridge chassis tlv management system-name enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('dot1')
+          - cli.stdout is not search('hold-multiplier')
+          - cli.stdout is not search('management-address')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the LLDP configuration match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        config:
+          enabled: false
+          timer: 60
+          tlv_select:
+            system_name: true
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only these options
+      ale.aos8.aos8_lldp_global:
+        config:
+          timer: 60
+          tlv_select:
+            system_capabilities: true
+            port_description: false
+            system_description: false
+            management_address: false
+            vlan_name: false
+            system_name: false
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp nearest-bridge chassis lldpdu tx-and-rx', 'lldp nearest-bridge chassis tlv management system-name disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''lldp transmit interval 60'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('chassis')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only these options (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        config:
+          timer: 60
+          tlv_select:
+            system_capabilities: true
+            port_description: false
+            system_description: false
+            management_address: false
+            vlan_name: false
+            system_name: false
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_lldp_global:
+        config:
+          hold_multiplier: 3
+          tlv_select:
+            system_name: true
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['lldp transmit hold-multiplier 3', 'lldp nearest-bridge chassis tlv management system-name enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_lldp_global:
+        running_config: |
+          lldp transmit interval 40
+          lldp nearest-bridge chassis tlv management port-description enable system-name enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''timer'': 40, ''tlv_select'': {''port_description'': True, ''system_name'': True}}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Put LLDP back to its default values
+      ale.aos8.aos8_lldp_global:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['lldp transmit interval 30']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot lldp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('lldp transmit')
+          - cli.stdout is not search('chassis')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put LLDP back to its default values (run again: nothing changes)'
+      ale.aos8.aos8_lldp_global:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - lldp transmit interval 30
+        - lldp transmit hold-multiplier 4
+        - lldp reinit delay 2
+        - lldp nearest-bridge chassis lldpdu tx-and-rx
+        - lldp nearest-bridge chassis tlv management management-address disable
+        - lldp nearest-bridge chassis tlv management port-description disable
+        - lldp nearest-bridge chassis tlv management system-description disable
+        - lldp nearest-bridge chassis tlv management system-name disable
+        - lldp nearest-bridge chassis tlv management system-capabilities enable
+        - lldp nearest-bridge chassis tlv dot1 port-vlan disable
+      changed_when: false
+      failed_when: false

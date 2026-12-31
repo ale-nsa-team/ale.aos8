@@ -1,0 +1,605 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - interfaces port 1/1/20 alias ""
+    - interfaces port 1/1/20 admin-state enable
+    - interfaces port 1/1/20 autoneg enable
+    - interfaces port 1/1/20 speed auto
+    - interfaces port 1/1/20 duplex auto
+    - interfaces port 1/1/20 max-frame-size 9216
+    - interfaces port 1/1/21 alias ""
+    - interfaces port 1/1/21 admin-state enable
+    - interfaces port 1/1/21 autoneg enable
+    - interfaces port 1/1/21 speed auto
+    - interfaces port 1/1/21 duplex auto
+    - interfaces port 1/1/21 max-frame-size 9216
+    - interfaces port 1/1/22 alias ""
+    - interfaces port 1/1/22 admin-state enable
+    - interfaces port 1/1/22 autoneg enable
+    - interfaces port 1/1/22 speed auto
+    - interfaces port 1/1/22 duplex auto
+    - interfaces port 1/1/22 max-frame-size 9216
+    - interfaces port 1/1/25A speed 100000
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Describe two ports and disable one
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 1
+            enabled: true
+          - name: 1/1/21
+            description: not used
+            enabled: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 alias "to spine 1"', 'interfaces port 1/1/21 alias "not used"', 'interfaces port 1/1/21 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 alias "to spine 1"'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/21 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Describe two ports and disable one (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 1
+            enabled: true
+          - name: 1/1/21
+            description: not used
+            enabled: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Set the speed and the frame size of a port
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            negotiate_auto: false
+            speed: '1000'
+            duplex: full
+            mtu: 1518
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 autoneg disable', 'interfaces port 1/1/20 duplex full', 'interfaces port 1/1/20 speed 1000', 'interfaces port 1/1/20 max-frame-size 1518']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 alias "to spine 1"'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 speed 1000'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 duplex full'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 max-frame-size 1518'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 autoneg disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the speed and the frame size of a port (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            negotiate_auto: false
+            speed: '1000'
+            duplex: full
+            mtu: 1518
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Go to 100 in half duplex
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            speed: '100'
+            duplex: half
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 speed 100', 'interfaces port 1/1/20 duplex half']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 speed 100'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 duplex half'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 autoneg disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Go to 100 in half duplex (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            speed: '100'
+            duplex: half
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave the speed out, without negotiation
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 1
+            negotiate_auto: false
+            duplex: full
+            mtu: 1518
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 autoneg enable', 'interfaces port 1/1/20 autoneg disable', 'interfaces port 1/1/20 duplex full']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 duplex full'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/20 autoneg disable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/20 speed')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Leave the speed out, without negotiation (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 1
+            negotiate_auto: false
+            duplex: full
+            mtu: 1518
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the speed again
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            speed: '1000'
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 speed 1000']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 speed 1000'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give the speed again (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            speed: '1000'
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the speed of a fiber port
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/25A
+            speed: '40000'
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/25A speed 40000']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/25A speed 40000'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the speed of a fiber port (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/25A
+            speed: '40000'
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the speed that the port has by itself (AOS does not show it)
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/25A
+            speed: '100000'
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/25A speed 100000']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/25A')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give the speed that the port has by itself (AOS does not show it) (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/25A
+            speed: '100000'
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a description of 64 characters
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/22
+            description: to spine 1, rack 12, port 34, cable 5678, patch panel 9, row 123
+            duplex: half
+            speed: max 100
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/22 alias "to spine 1, rack 12, port 34, cable 5678, patch panel 9, row 123"', 'interfaces port 1/1/22 speed max 100', 'interfaces port 1/1/22 duplex
+            half']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/22 alias "to spine 1, rack 12, port 34, cable 5678, patch panel 9, row 123"'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/22 speed max 100'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give a description of 64 characters (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/22
+            description: to spine 1, rack 12, port 34, cable 5678, patch panel 9, row 123
+            duplex: half
+            speed: max 100
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a description of 65 characters
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/22
+            description: to spine 1, rack 12, port 34, cable 5678, patch panel 9, row 1239
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('more than 64 characters')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a frame size that AOS does not have
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/22
+            mtu: 1500
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('from 1518 to 9216')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Enable a port in check mode
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/21
+            enabled: true
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/21 admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/21 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the settings of the ports from the switch
+      ale.aos8.aos8_interfaces:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - '{''name'': ''1/1/21'', ''description'': ''not used'', ''enabled'': False} in result.gathered'
+          - '{''name'': ''1/1/20'', ''description'': ''to spine 1'', ''negotiate_auto'': False, ''speed'': ''1000'', ''duplex'': ''full'', ''mtu'': 1518} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a port match the task exactly
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 2
+            duplex: auto
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 alias "to spine 2"', 'interfaces port 1/1/20 autoneg enable', 'interfaces port 1/1/20 max-frame-size 9216']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 alias "to spine 2"'' in cli.stdout_lines | map(''trim'')'
+          - '''interfaces port 1/1/21 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/20 (speed|duplex|max|autoneg)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a port match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 2
+            duplex: auto
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only these settings on the switch (every other port goes back to its default values)
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 2
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''interfaces port 1/1/21 alias ""'' in result.commands'
+          - '''interfaces port 1/1/21 admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''interfaces port 1/1/20 alias "to spine 2"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('1/1/2[12]')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only these settings on the switch (every other port goes back to its default values) (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+            description: to spine 2
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/27A
+            description: to leaf 3
+            mtu: 9000
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['interfaces port 1/1/27A alias "to leaf 3"', 'interfaces port 1/1/27A max-frame-size 9000']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_interfaces:
+        running_config: |
+          interfaces port 1/1/27A alias "to leaf 3"
+          interfaces port 1/1/27A admin-state disable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''name'': ''1/1/27A'', ''description'': ''to leaf 3'', ''enabled'': False}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Put a port back to its default values
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['interfaces port 1/1/20 alias ""']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/20')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put a port back to its default values (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        config:
+          - name: 1/1/20
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - interfaces port 1/1/21 admin-state disable
+      ansible.netcommon.cli_command:
+        command: interfaces port 1/1/21 admin-state disable
+      changed_when: false
+    - name: Put every port back to its default values
+      ale.aos8.aos8_interfaces:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''interfaces port 1/1/21 admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot interface
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('interfaces port')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put every port back to its default values (run again: nothing changes)'
+      ale.aos8.aos8_interfaces:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - interfaces port 1/1/20 alias ""
+        - interfaces port 1/1/20 admin-state enable
+        - interfaces port 1/1/20 autoneg enable
+        - interfaces port 1/1/20 speed auto
+        - interfaces port 1/1/20 duplex auto
+        - interfaces port 1/1/20 max-frame-size 9216
+        - interfaces port 1/1/21 alias ""
+        - interfaces port 1/1/21 admin-state enable
+        - interfaces port 1/1/21 autoneg enable
+        - interfaces port 1/1/21 speed auto
+        - interfaces port 1/1/21 duplex auto
+        - interfaces port 1/1/21 max-frame-size 9216
+        - interfaces port 1/1/22 alias ""
+        - interfaces port 1/1/22 admin-state enable
+        - interfaces port 1/1/22 autoneg enable
+        - interfaces port 1/1/22 speed auto
+        - interfaces port 1/1/22 duplex auto
+        - interfaces port 1/1/22 max-frame-size 9216
+        - interfaces port 1/1/25A speed 100000
+      changed_when: false
+      failed_when: false

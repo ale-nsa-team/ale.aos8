@@ -1,0 +1,202 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - service bgp-evpn node-type leaf
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Make the switch a spine
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: spine
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn node-type spine']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn node-type spine'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the switch a spine (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: spine
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the role in check mode
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: leaf
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn node-type leaf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn node-type spine'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the role of the switch
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''node_type'': ''spine''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make the switch a border leaf, replaced state
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: border-leaf
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn node-type border-leaf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn node-type border-leaf'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the switch a border leaf, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: border-leaf
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make the switch a super spine, overridden state
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: super-spine
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn node-type super-spine']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service bgp-evpn node-type super-spine'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the switch a super spine, overridden state (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: super-spine
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command without connecting to the switch
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        config:
+          node_type: border-spine
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['service bgp-evpn node-type border-spine']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert a configuration line into structured data
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        running_config: "service bgp-evpn node-type border-spine \n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''node_type'': ''border-spine''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the role back to its default value
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service bgp-evpn node-type leaf']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('node-type')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the role back to its default value (run again: nothing changes)'
+      ale.aos8.aos8_service_bgp_evpn_node_type:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - service bgp-evpn node-type leaf
+      changed_when: false
+      failed_when: false

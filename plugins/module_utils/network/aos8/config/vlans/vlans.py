@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -27,9 +26,17 @@ class Vlans(Aos8ResourceBase):
         return item["vlan_id"]
 
     def comparable(self, item):
-        return dict(
-            (k, v) for k, v in item.items() if v is not None and k != "operational_state"
-        )
+        values = dict((k, v) for k, v in item.items() if v is not None and k != "operational_state")
+        values.setdefault("spanning_tree", "enable")
+        return values
+
+    def build_commands(self, state, want, have):
+        if state in ("replaced", "overridden"):
+            # the spanning tree state stays when the task leaves it out
+            found = dict((item["vlan_id"], item.get("spanning_tree")) for item in have)
+            for item in want:
+                item.setdefault("spanning_tree", found.get(item["vlan_id"]) or "enable")
+        return super(Vlans, self).build_commands(state, want, have)
 
     def is_protected(self, item):
         # VLAN 1 is the default VLAN and cannot be removed
@@ -48,6 +55,9 @@ class Vlans(Aos8ResourceBase):
             commands.append("%s name %s" % (base, quote(want["name"])))
         if want.get("mtu") and want["mtu"] != have.get("mtu", 1500):
             commands.append("%s mtu-ip %s" % (base, want["mtu"]))
+        spanning_tree = want.get("spanning_tree")
+        if spanning_tree and spanning_tree != have.get("spanning_tree", "enable"):
+            commands.append("spantree %s admin-state %s" % (base, spanning_tree))
         return commands
 
     def delete_commands(self, have):

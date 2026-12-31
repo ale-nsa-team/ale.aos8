@@ -1,0 +1,823 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip interface "val 31"
+    - no ip interface "val32"
+    - no vrf RED
+    - no vlan 31-33
+    - no vrf LOWV
+    - no vrf NOV
+    - no vlan 34
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vrf create LOWV profile low
+    - vrf default
+    - vrf create NOV profile max no-autoload-vrrp
+    - vrf default
+    - vlan 31 admin-state enable
+    - vlan 32 admin-state enable
+    - vlan 33 admin-state enable
+    - vlan 34 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+    - ip interface "val32" address 10.32.0.1 mask 255.255.255.0 vlan 32
+    - vrf RED ip interface "red33" address 10.33.0.1 mask 255.255.255.0 vlan 33
+    - vrf LOWV ip interface "low34" address 10.34.0.1 mask 255.255.255.0 vlan 34
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Join the gateway of the users as a backup, and create the one of another VRF
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.254
+                priority: 90
+                version: 2
+                admin_state: enable
+          - name: red33
+            vrf: RED
+            virtual_routers:
+              - vrid: 21
+                addresses:
+                  - 10.33.0.254
+                version: 3
+                interval: 50
+                accept: true
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 11 interface "val 31"', 'ip vrrp 11 interface "val 31" version v2', 'ip vrrp 11 interface "val 31" priority 90', 'ip vrrp 11 interface "val 31" address 10.31.0.254',
+            'ip vrrp 11 interface "val 31" admin-state enable', 'vrf RED ip vrrp 21 interface "red33"', 'vrf RED ip vrrp 21 interface "red33" version v3', 'vrf RED ip vrrp 21 interface "red33" interval
+            50 accept', 'vrf RED ip vrrp 21 interface "red33" address 10.33.0.254', 'vrf RED ip vrrp 21 interface "red33" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 90 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" address 10.31.0.254'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip vrrp 21 interface "red33" priority 100 preempt accept interval 50 version v3'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip vrrp 21 interface "red33" address 10.33.0.254'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip vrrp 21 interface "red33" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Join the gateway of the users as a backup, and create the one of another VRF (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.254
+                priority: 90
+                version: 2
+                admin_state: enable
+          - name: red33
+            vrf: RED
+            virtual_routers:
+              - vrid: 21
+                addresses:
+                  - 10.33.0.254
+                version: 3
+                interval: 50
+                accept: true
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Take over the gateway (the virtual router is disabled during the change)
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                priority: 140
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 11 interface "val 31" admin-state disable', 'ip vrrp 11 interface "val 31" priority 140', 'ip vrrp 11 interface "val 31" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 140 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Take over the gateway (the virtual router is disabled during the change) (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                priority: 140
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the priority in check mode
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                priority: 150
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 11 interface "val 31" admin-state disable', 'ip vrrp 11 interface "val 31" priority 150', 'ip vrrp 11 interface "val 31" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 140 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Add a virtual address, and another virtual router with version 3
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.253
+              - vrid: 12
+                addresses:
+                  - 10.31.0.252
+                version: 3
+                interval: 10
+                preempt: false
+                accept: false
+                admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 11 interface "val 31" admin-state disable', 'ip vrrp 11 interface "val 31" address 10.31.0.253', 'ip vrrp 11 interface "val 31" admin-state enable', 'ip vrrp 12
+            interface "val 31"', 'ip vrrp 12 interface "val 31" version v3', 'ip vrrp 12 interface "val 31" interval 10 no preempt no accept', 'ip vrrp 12 interface "val 31" address 10.31.0.252']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" address 10.31.0.253'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" address 10.31.0.254'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 12 interface "val 31" priority 100 no preempt no accept interval 10 version v3'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 12 interface "val 31" address 10.31.0.252'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Add a virtual address, and another virtual router with version 3 (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.253
+              - vrid: 12
+                addresses:
+                  - 10.31.0.252
+                version: 3
+                interval: 10
+                preempt: false
+                accept: false
+                admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use an IP interface that does not exist
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: nothere
+            virtual_routers:
+              - vrid: 14
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('nothere')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give the priority of the owner to another switch
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                priority: 255
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('priority 255 is only for the switch')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 140 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the virtual routers from the switch
+      ale.aos8.aos8_vrrp_interfaces:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 2
+          - '{''name'': ''red33'', ''vrf'': ''RED'', ''virtual_routers'': [{''vrid'': 21, ''addresses'': [''10.33.0.254''], ''priority'': 100, ''version'': 3, ''interval'': 50, ''preempt'': True, ''accept'':
+            True, ''admin_state'': ''enable''}]} in result.gathered'
+          - '{''vrid'': 12, ''addresses'': [''10.31.0.252''], ''priority'': 100, ''version'': 3, ''interval'': 10, ''preempt'': False, ''accept'': False, ''admin_state'': ''disable''} in result.gathered[0].virtual_routers'
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the version (the interval goes back to its default value)
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+                version: 2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 12 interface "val 31" version v2', 'ip vrrp 12 interface "val 31" interval 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 12 interface "val 31" priority 100 no preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the version (the interval goes back to its default value) (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+                version: 2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use version 3 again with its options
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+                version: 3
+                interval: 20
+                preempt: true
+                accept: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 12 interface "val 31" version v3', 'ip vrrp 12 interface "val 31" interval 20 preempt accept']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 12 interface "val 31" priority 100 preempt accept interval 20 version v3'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Use version 3 again with its options (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+                version: 3
+                interval: 20
+                preempt: true
+                accept: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make an interface match the task exactly (the other virtual router and the other address are removed)
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.253
+                interval: 200
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip vrrp 12 interface "val 31"', 'ip vrrp 11 interface "val 31" admin-state disable', 'ip vrrp 11 interface "val 31" interval 200 priority 100', 'ip vrrp 11 interface
+            "val 31" no address 10.31.0.254', 'ip vrrp 11 interface "val 31" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 100 preempt interval 200 version v2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" address 10.31.0.253'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip vrrp 21 interface "red33" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrrp 12')
+          - cli.stdout is not search('10.31.0.254')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make an interface match the task exactly (the other virtual router and the other address are removed) (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.253
+                interval: 200
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Be the owner of the virtual address (AOS sets the priority to 255)
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val32
+            virtual_routers:
+              - vrid: 13
+                addresses:
+                  - 10.32.0.1
+                priority: 100
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 13 interface "val32"', 'ip vrrp 13 interface "val32" priority 100', 'ip vrrp 13 interface "val32" address 10.32.0.1', 'ip vrrp 13 interface "val32" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 13 interface "val32" priority 255 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 13 interface "val32" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Be the owner of the virtual address (AOS sets the priority to 255) (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val32
+            virtual_routers:
+              - vrid: 13
+                addresses:
+                  - 10.32.0.1
+                priority: 100
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the owner its priority
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val32
+            virtual_routers:
+              - vrid: 13
+                priority: 255
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a virtual router in a VRF where VRRP is not loaded
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: low34
+            vrf: LOWV
+            virtual_routers:
+              - vrid: 31
+                addresses:
+                  - 10.34.0.254
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf LOWV ip load vrrp', 'vrf LOWV ip vrrp 31 interface "low34"', 'vrf LOWV ip vrrp 31 interface "low34" address 10.34.0.254', 'vrf LOWV ip vrrp 31 interface "low34" admin-state
+            enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf LOWV ip load vrrp'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf LOWV ip vrrp 31 interface "low34" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create a virtual router in a VRF where VRRP is not loaded (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: low34
+            vrf: LOWV
+            virtual_routers:
+              - vrid: 31
+                addresses:
+                  - 10.34.0.254
+                admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a VRF created without VRRP
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: nothere
+            vrf: NOV
+            virtual_routers:
+              - vrid: 32
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('is created without VRRP')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf NOV ip')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Keep only one virtual router (every other one is removed, in every VRF)
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.254
+                priority: 110
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip vrrp 13 interface "val32"'' in result.commands'
+          - '''vrf RED no ip vrrp 21 interface "red33"'' in result.commands'
+          - '''vrf LOWV no ip vrrp 31 interface "low34"'' in result.commands'
+          - '''ip vrrp 11 interface "val 31" interval 100 priority 110'' in result.commands'
+          - '''ip vrrp 11 interface "val 31" no address 10.31.0.253'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 110 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" address 10.31.0.254'' in cli.stdout_lines | map(''trim'')'
+          - '''ip vrrp 11 interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('val32')
+          - cli.stdout is not search('red33')
+          - cli.stdout is not search('low34')
+          - cli.stdout is not search('10.31.0.253')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one virtual router (every other one is removed, in every VRF) (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                addresses:
+                  - 10.31.0.254
+                priority: 110
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable a virtual router
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip vrrp 11 interface "val 31" admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable a virtual router (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 11
+                admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: users
+            vrf: BLUE
+            virtual_routers:
+              - vrid: 5
+                addresses:
+                  - 10.5.0.1
+                version: 3
+                interval: 50
+                accept: true
+                admin_state: enable
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip vrrp 5 interface "users"', 'vrf BLUE ip vrrp 5 interface "users" version v3', 'vrf BLUE ip vrrp 5 interface "users" interval 50 accept', 'vrf BLUE ip vrrp 5
+            interface "users" address 10.5.0.1', 'vrf BLUE ip vrrp 5 interface "users" admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_vrrp_interfaces:
+        running_config: |
+          ip vrrp 11 interface "t20" priority 90 preempt interval 100 version v2
+          ip vrrp 11 interface "t20" address 10.20.0.1
+          ip vrrp 11 interface "t20" admin-state enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''name'': ''t20'', ''virtual_routers'': [{''vrid'': 11, ''addresses'': [''10.20.0.1''], ''priority'': 90, ''version'': 2, ''interval'': 100, ''preempt'': True, ''admin_state'':
+            ''enable''}]}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip vrrp 12 interface "val 31"
+      ansible.netcommon.cli_command:
+        command: ip vrrp 12 interface "val 31"
+      changed_when: false
+    - name: Remove one virtual router
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip vrrp 12 interface "val 31"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip vrrp 11 interface "val 31" priority 110 preempt interval 100 version v2'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrrp 12')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove one virtual router (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+            virtual_routers:
+              - vrid: 12
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every virtual router of an interface
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip vrrp 11 interface "val 31"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('val 31')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every virtual router of an interface (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        config:
+          - name: val 31
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip vrrp 13 interface "val32"
+      ansible.netcommon.cli_command:
+        command: ip vrrp 13 interface "val32"
+      changed_when: false
+    - name: Prepare the case - vrf RED ip vrrp 21 interface "red33"
+      ansible.netcommon.cli_command:
+        command: vrf RED ip vrrp 21 interface "red33"
+      changed_when: false
+    - name: Remove every virtual router of the switch
+      ale.aos8.aos8_vrrp_interfaces:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip vrrp 13 interface "val32"', 'vrf RED no ip vrrp 21 interface "red33"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vrrp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('interface')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every virtual router of the switch (run again: nothing changes)'
+      ale.aos8.aos8_vrrp_interfaces:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip vrrp 11 interface "val 31"
+        - no ip vrrp 12 interface "val 31"
+        - no ip vrrp 13 interface "val32"
+        - vrf default
+        - no ip interface "val 31"
+        - no ip interface "val32"
+        - no vrf RED
+        - no vlan 31-33
+        - no vrf LOWV
+        - no vrf NOV
+        - no vlan 34
+      changed_when: false
+      failed_when: false

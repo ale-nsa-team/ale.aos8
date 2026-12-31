@@ -1,0 +1,12 @@
+! IP Route Manager:
+ip router router-id 1.1.1.20
+ip import vrf RED all-routes
+
+! VRF:
+vrf create RED
+! IP Route Manager:
+vrf RED ip export all-routes
+! VRF:
+vrf create BLUE
+! IP Route Manager:
+vrf BLUE ip export to-all-vrfs route-map "R1"

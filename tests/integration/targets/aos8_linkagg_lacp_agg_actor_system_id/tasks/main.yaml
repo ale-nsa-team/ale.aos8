@@ -1,0 +1,387 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no linkagg lacp port 1/1/5
+    - no linkagg lacp port 1/1/6
+    - no linkagg lacp port 1/1/7
+    - no linkagg lacp port 1/1/8
+    - no linkagg lacp port 1/1/9
+    - no linkagg lacp port 1/1/10
+    - no linkagg static port 1/1/5
+    - no linkagg static port 1/1/6
+    - no linkagg static port 1/1/7
+    - no linkagg static port 1/1/8
+    - no linkagg static port 1/1/9
+    - no linkagg static port 1/1/10
+    - no linkagg lacp agg 40
+    - no linkagg lacp agg 41
+    - no linkagg lacp agg 42
+    - no linkagg lacp agg 43
+    - no linkagg lacp agg 44
+    - no linkagg lacp agg 45
+    - no linkagg static agg 40
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no linkagg static agg 43
+    - no linkagg static agg 44
+    - no linkagg static agg 45
+    - linkagg lacp agg 40-42 size 2
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the actor system ID of a range of LACP link aggregates
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+            agg_id_range_end: 41
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1', 'linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the actor system ID of a range of LACP link aggregates (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+            agg_id_range_end: 41
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change one and set another one in the same list
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+          - agg_id: 41
+            actor_system_id: 00:20:da:81:d5:c2
+          - agg_id: 42
+            actor_system_id: 00:20:da:81:d5:c2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c2', 'linkagg lacp agg 42 actor system-id 00:20:da:81:d5:c2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c2'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 42 actor system-id 00:20:da:81:d5:c2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change one and set another one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+          - agg_id: 41
+            actor_system_id: 00:20:da:81:d5:c2
+          - agg_id: 42
+            actor_system_id: 00:20:da:81:d5:c2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change it in check mode
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c2
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Use a LACP link aggregate that does not exist
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 99
+            actor_system_id: 00:20:da:81:d5:c1
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('agg 99')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Leave the value out
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 45
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('needs actor_system_id')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the actor system ID of the LACP link aggregates from the switch
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''agg_id'': 41, ''actor_system_id'': ''00:20:da:81:d5:c2''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the actor system ID, replaced state
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c2
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c2'' in cli.stdout_lines | map(''trim'')'
+          - '''linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the actor system ID, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c2
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep the actor system ID of one LACP link aggregate only
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no linkagg lacp agg 41 actor system-id'' in result.commands'
+          - '''no linkagg lacp agg 42 actor system-id'' in result.commands'
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 40 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('41 actor system-id')
+          - cli.stdout is not search('42 actor system-id')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the actor system ID of one LACP link aggregate only (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+            actor_system_id: 00:20:da:81:d5:c1
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 5
+            actor_system_id: 00:20:da:81:d5:c1
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['linkagg lacp agg 5 actor system-id 00:20:da:81:d5:c1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        running_config: "linkagg lacp agg 5 size 2 admin-state enable \nlinkagg lacp agg 5 actor system-id 00:20:da:81:d5:c1\n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''agg_id'': 5, ''actor_system_id'': ''00:20:da:81:d5:c1''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c1
+      ansible.netcommon.cli_command:
+        command: linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c1
+      changed_when: false
+    - name: Remove the actor system ID of a LACP link aggregate
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp agg 40 actor system-id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''linkagg lacp agg 41 actor system-id 00:20:da:81:d5:c1'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('40 actor system-id')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the actor system ID of a LACP link aggregate (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        config:
+          - agg_id: 40
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the actor system ID of every LACP link aggregate
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no linkagg lacp agg 41 actor system-id']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot linkagg
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('lacp agg .*actor system-id')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the actor system ID of every LACP link aggregate (run again: nothing changes)'
+      ale.aos8.aos8_linkagg_lacp_agg_actor_system_id:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no linkagg lacp port 1/1/5
+        - no linkagg lacp port 1/1/6
+        - no linkagg lacp port 1/1/7
+        - no linkagg lacp port 1/1/8
+        - no linkagg lacp port 1/1/9
+        - no linkagg lacp port 1/1/10
+        - no linkagg static port 1/1/5
+        - no linkagg static port 1/1/6
+        - no linkagg static port 1/1/7
+        - no linkagg static port 1/1/8
+        - no linkagg static port 1/1/9
+        - no linkagg static port 1/1/10
+        - no linkagg lacp agg 40
+        - no linkagg lacp agg 41
+        - no linkagg lacp agg 42
+        - no linkagg lacp agg 43
+        - no linkagg lacp agg 44
+        - no linkagg lacp agg 45
+        - no linkagg static agg 40
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no linkagg static agg 43
+        - no linkagg static agg 44
+        - no linkagg static agg 45
+      changed_when: false
+      failed_when: false

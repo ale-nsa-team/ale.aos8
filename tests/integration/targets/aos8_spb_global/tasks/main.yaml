@@ -1,0 +1,805 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - spb isis admin-state disable
+    - no spb isis overload
+    - no spb isis overload-on-boot
+    - no spb isis load-balance
+    - spb isis graceful-restart
+    - spb isis graceful-restart helper enable
+    - spb isis rapid-lsp-converge admin-state disable
+    - spb isis rapid-lsp-converge isid 16776961
+    - spb isis rapid-lsp-converge admin-state enable
+    - spb isis spf-wait
+    - spb isis lsp-wait
+    - spb isis bridge-priority 32768
+    - spb isis area-address 0.0.0
+    - spb isis source-id auto
+    - spb isis control-address alll1
+    - no spb bvlan 4001
+    - no spb bvlan 4002
+    - no spb bvlan 4003
+    - no spb bvlan 4004
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Configure the SPB backbone
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+          control_bvlan: 4001
+          bvlans:
+            - bvlan_id: 4001
+              ect_id: 1
+            - bvlan_id: 4002
+              ect_id: 2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb bvlan 4001', 'spb isis bvlan 4001 ect-id 1', 'spb bvlan 4002', 'spb isis bvlan 4002 ect-id 2', 'spb isis control-bvlan 4001', 'spb isis admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis control-bvlan 4001'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis bvlan 4002 ect-id 2'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('spb bvlan +4001-4002 admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Configure the SPB backbone (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+          control_bvlan: 4001
+          bvlans:
+            - bvlan_id: 4001
+              ect_id: 1
+            - bvlan_id: 4002
+              ect_id: 2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change settings while SPB is enabled
+      ale.aos8.aos8_spb_global:
+        config:
+          bridge_priority: 100
+          area_address: 49.0.1
+          control_address: allis
+          timers:
+            spf:
+              initial_wait: 200
+              second_wait: 500
+              max_wait: 2000
+          overload_on_boot:
+            enabled: true
+            timeout: 300
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis bridge-priority 100', 'spb isis area-address 49.0.1', 'spb isis control-address allis', 'spb isis spf-wait initial-wait 200 second-wait 500 max-wait 2000', 'spb
+            isis overload-on-boot timeout 300']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis bridge-priority 100'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis area-address 49.0.1'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis control-address AllIS'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis overload-on-boot timeout 300'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change settings while SPB is enabled (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          bridge_priority: 100
+          area_address: 49.0.1
+          control_address: allis
+          timers:
+            spf:
+              initial_wait: 200
+              second_wait: 500
+              max_wait: 2000
+          overload_on_boot:
+            enabled: true
+            timeout: 300
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the switch in the overload state before a maintenance
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis overload']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Put the switch in the overload state before a maintenance (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: End the overload state
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no spb isis overload']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'End the overload state (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - spb isis overload timeout 600
+      ansible.netcommon.cli_command:
+        command: spb isis overload timeout 600
+      changed_when: false
+    - name: Make an overload with a time limit last
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis overload']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Make an overload with a time limit last (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - no spb isis overload
+      ansible.netcommon.cli_command:
+        command: no spb isis overload
+      changed_when: false
+    - name: Prepare the case - spb isis overload timeout 600
+      ansible.netcommon.cli_command:
+        command: spb isis overload timeout 600
+      changed_when: false
+    - name: End an overload with a time limit
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no spb isis overload']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'End an overload with a time limit (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          overload: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the load balancing while SPB is enabled
+      ale.aos8.aos8_spb_global:
+        config:
+          load_balance: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('load_balance can change only while SPB is disabled')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the control B-VLAN while SPB is enabled
+      ale.aos8.aos8_spb_global:
+        config:
+          control_bvlan: 4002
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('control_bvlan can change only while SPB is disabled')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the graceful restart while SPB is enabled
+      ale.aos8.aos8_spb_global:
+        config:
+          graceful_restart:
+            helper: false
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('graceful_restart can change only while SPB is disabled')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the control B-VLAN while SPB is enabled
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4001
+        state: deleted
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('B-VLAN 4001 is the control B-VLAN')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the same ECT identifier twice
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4001
+              ect_id: 3
+            - bvlan_id: 4002
+              ect_id: 3
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('B-VLANs 4001 and 4002 have the same ect_id')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable SPB and change what AOS changes only then
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: disable
+          control_bvlan: 4002
+          load_balance: true
+          graceful_restart:
+            enabled: true
+            helper: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis admin-state disable', 'spb isis control-bvlan 4002', 'spb isis graceful-restart helper disable', 'spb isis load-balance']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis control-bvlan 4002'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis graceful-restart helper disable'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis load-balance'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('spb isis admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable SPB and change what AOS changes only then (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: disable
+          control_bvlan: 4002
+          load_balance: true
+          graceful_restart:
+            enabled: true
+            helper: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Enable SPB again
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Enable SPB again (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Add a B-VLAN with a name, and change the other settings
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4003
+              name: bb three
+              admin_state: disable
+              ect_id: 5
+          source_id: 00-2a-1d
+          rapid_lsp_converge:
+            enabled: false
+            isid: 5001
+          timers:
+            lsp:
+              initial_wait: 100
+              second_wait: 400
+              max_wait: 2000
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb bvlan 4003 admin-state disable name "bb three"', 'spb isis bvlan 4003 ect-id 5', 'spb isis source-id 0-2a-1d', 'spb isis lsp-wait initial-wait 100 second-wait 400 max-wait
+            2000', 'spb isis rapid-lsp-converge admin-state disable', 'spb isis rapid-lsp-converge isid 5001', 'spb isis rapid-lsp-converge admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb bvlan 4003 name "bb three"'' in cli.stdout_lines | map(''trim'')'
+          - '''spb bvlan 4003 admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis bvlan 4003 ect-id 5'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis source-id 0-2a-1d'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis rapid-lsp-converge isid 0.19.137'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis rapid-lsp-converge admin-state disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Add a B-VLAN with a name, and change the other settings (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4003
+              name: bb three
+              admin_state: disable
+              ect_id: 5
+          source_id: 00-2a-1d
+          rapid_lsp_converge:
+            enabled: false
+            isid: 5001
+          timers:
+            lsp:
+              initial_wait: 100
+              second_wait: 400
+              max_wait: 2000
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Rename the B-VLAN in check mode
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4003
+              name: x
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb bvlan 4003 name "x"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb bvlan 4003 name "bb three"'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the configuration from the switch
+      ale.aos8.aos8_spb_global:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''admin_state'': ''enable'', ''control_bvlan'': 4002, ''bvlans'': [{''bvlan_id'': 4001, ''admin_state'': ''enable'', ''ect_id'': 1}, {''bvlan_id'': 4002, ''admin_state'':
+            ''enable'', ''ect_id'': 2}, {''bvlan_id'': 4003, ''name'': ''bb three'', ''admin_state'': ''disable'', ''ect_id'': 5}], ''bridge_priority'': 100, ''area_address'': ''49.0.1'', ''source_id'':
+            ''0-2a-1d'', ''control_address'': ''allis'', ''timers'': {''spf'': {''initial_wait'': 200, ''second_wait'': 500, ''max_wait'': 2000}, ''lsp'': {''initial_wait'': 100, ''second_wait'': 400, ''max_wait'':
+            2000}}, ''graceful_restart'': {''helper'': False}, ''rapid_lsp_converge'': {''enabled'': False, ''isid'': 5001}, ''load_balance'': True, ''overload'': False, ''overload_on_boot'': {''enabled'':
+            True, ''timeout'': 300}}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Put some settings back to their default value and remove a B-VLAN
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4003
+          area_address: 49.0.1
+          rapid_lsp_converge:
+            isid: 5001
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis area-address 0.0.0', 'spb isis rapid-lsp-converge isid 16776961', 'spb isis rapid-lsp-converge admin-state disable', 'no spb bvlan 4003']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis rapid-lsp-converge admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('spb bvlan 4003')
+          - cli.stdout is not search('area-address')
+          - cli.stdout is not search('rapid-lsp-converge isid')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put some settings back to their default value and remove a B-VLAN (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4003
+          area_address: 49.0.1
+          rapid_lsp_converge:
+            isid: 5001
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make the configuration match the task (what AOS changes only while SPB is disabled stays)
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4002
+              name: blue
+            - bvlan_id: 4004
+              admin_state: enable
+              ect_id: 4
+          bridge_priority: 200
+          control_address: alll2
+          timers:
+            spf:
+              max_wait: 3000
+          overload_on_boot:
+            enabled: true
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb bvlan 4002 name "blue"', 'spb bvlan 4004', 'spb isis bvlan 4004 ect-id 4', 'spb isis bridge-priority 200', 'spb isis source-id auto', 'spb isis control-address alll2',
+            'spb isis spf-wait initial-wait 100 second-wait 300 max-wait 3000', 'spb isis lsp-wait', 'spb isis rapid-lsp-converge admin-state enable', 'no spb bvlan 4001', 'no spb isis overload-on-boot',
+            'spb isis overload-on-boot']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb bvlan 4002 name "blue"'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis bvlan 4002 ect-id 2'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis bvlan 4004 ect-id 4'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis control-address AllL2'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis overload-on-boot'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis load-balance'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('4001')
+          - cli.stdout is not search('source-id')
+          - cli.stdout is not search('lsp-wait')
+          - cli.stdout is not search('rapid-lsp')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make the configuration match the task (what AOS changes only while SPB is disabled stays) (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          bvlans:
+            - bvlan_id: 4002
+              name: blue
+            - bvlan_id: 4004
+              admin_state: enable
+              ect_id: 4
+          bridge_priority: 200
+          control_address: alll2
+          timers:
+            spf:
+              max_wait: 3000
+          overload_on_boot:
+            enabled: true
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep the B-VLANs, and only this setting
+      ale.aos8.aos8_spb_global:
+        config:
+          control_address: alll1
+          area_address: 1.1.1
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis bridge-priority 32768', 'spb isis area-address 1.1.1', 'spb isis control-address alll1', 'spb isis spf-wait', 'no spb isis overload-on-boot']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''spb isis area-address 1.1.1'' in cli.stdout_lines | map(''trim'')'
+          - '''spb bvlan 4002 name "blue"'' in cli.stdout_lines | map(''trim'')'
+          - '''spb isis admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('bridge-priority')
+          - cli.stdout is not search('control-address')
+          - cli.stdout is not search('spf-wait')
+          - cli.stdout is not search('overload')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the B-VLANs, and only this setting (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          control_address: alll1
+          area_address: 1.1.1
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable the graceful restart with SPB
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: disable
+          graceful_restart:
+            enabled: false
+          load_balance: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis admin-state disable', 'no spb isis graceful-restart', 'no spb isis load-balance']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''no spb isis graceful-restart'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('load-balance')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable the graceful restart with SPB (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: disable
+          graceful_restart:
+            enabled: false
+          load_balance: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+          control_bvlan: 4001
+          bvlans:
+            - bvlan_id: 4001
+              ect_id: 1
+          load_balance: true
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['spb bvlan 4001', 'spb isis bvlan 4001 ect-id 1', 'spb isis control-bvlan 4001', 'spb isis load-balance', 'spb isis admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_spb_global:
+        running_config: |
+          spb bvlan 4001-4002 admin-state enable
+          spb isis bvlan 4001 ect-id 1
+          spb isis bvlan 4002 ect-id 2
+          spb isis control-bvlan 4001
+          spb isis admin-state enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''admin_state'': ''enable'', ''bvlans'': [{''bvlan_id'': 4001, ''admin_state'': ''enable'', ''ect_id'': 1}, {''bvlan_id'': 4002, ''admin_state'': ''enable'', ''ect_id'': 2}],
+            ''control_bvlan'': 4001}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - no spb bvlan 4002
+      ansible.netcommon.cli_command:
+        command: no spb bvlan 4002
+      changed_when: false
+    - name: Enable SPB without a control B-VLAN
+      ale.aos8.aos8_spb_global:
+        config:
+          admin_state: enable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('admin_state enable needs control_bvlan')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - spb isis control-bvlan 4004
+      ansible.netcommon.cli_command:
+        command: spb isis control-bvlan 4004
+      changed_when: false
+    - name: Prepare the case - spb isis admin-state enable
+      ansible.netcommon.cli_command:
+        command: spb isis admin-state enable
+      changed_when: false
+    - name: Remove the SPB backbone
+      ale.aos8.aos8_spb_global:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['spb isis admin-state disable', 'spb isis area-address 0.0.0', 'spb isis graceful-restart', 'no spb bvlan 4004']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan spb-isis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('spb')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the SPB backbone (run again: nothing changes)'
+      ale.aos8.aos8_spb_global:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - spb isis admin-state disable
+        - no spb isis overload
+        - no spb isis overload-on-boot
+        - no spb isis load-balance
+        - spb isis graceful-restart
+        - spb isis graceful-restart helper enable
+        - spb isis rapid-lsp-converge admin-state disable
+        - spb isis rapid-lsp-converge isid 16776961
+        - spb isis rapid-lsp-converge admin-state enable
+        - spb isis spf-wait
+        - spb isis lsp-wait
+        - spb isis bridge-priority 32768
+        - spb isis area-address 0.0.0
+        - spb isis source-id auto
+        - spb isis control-address alll1
+        - no spb bvlan 4001
+        - no spb bvlan 4002
+        - no spb bvlan 4003
+        - no spb bvlan 4004
+      changed_when: false
+      failed_when: false

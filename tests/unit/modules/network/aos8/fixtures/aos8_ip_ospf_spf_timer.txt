@@ -1,0 +1,10 @@
+! OSPF:
+ip load ospf
+ip ospf spf-timer delay 3 
+ip ospf spf-timer hold 4 
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip load ospf
+vrf RED ip ospf spf-timer hold 7 

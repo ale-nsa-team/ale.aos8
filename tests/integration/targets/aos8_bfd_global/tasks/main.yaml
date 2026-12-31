@@ -1,0 +1,353 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - ip bfd admin-state disable
+    - ip bfd transmit 300
+    - ip bfd receive 300
+    - ip bfd echo-interval 300
+    - ip bfd multiplier 3
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the timers of BFD and enable it, in the default VRF and in another one
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 200
+          receive: 250
+          multiplier: 5
+          echo_interval: 400
+          admin_state: enable
+          vrfs:
+            - vrf: RED
+              admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd transmit 200', 'ip bfd receive 250', 'ip bfd multiplier 5', 'ip bfd echo-interval 400', 'ip bfd admin-state enable', 'vrf RED ip bfd admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd transmit 200'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd receive 250'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd multiplier 5'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd echo-interval 400'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the timers of BFD and enable it, in the default VRF and in another one (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 200
+          receive: 250
+          multiplier: 5
+          echo_interval: 400
+          admin_state: enable
+          vrfs:
+            - vrf: RED
+              admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change a timer while BFD is enabled
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 350
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('Disable BFD global admin status')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd transmit 200'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Change a timer (BFD is disabled first)
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 350
+          admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd admin-state disable', 'ip bfd transmit 350']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd transmit 350'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd receive 250'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('(?m)^ip bfd admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change a timer (BFD is disabled first) (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 350
+          admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable BFD in a VRF in check mode
+      ale.aos8.aos8_bfd_global:
+        config:
+          vrfs:
+            - vrf: RED
+              admin_state: disable
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip bfd admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the configuration of BFD from the switch
+      ale.aos8.aos8_bfd_global:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''transmit'': 350, ''receive'': 250, ''multiplier'': 5, ''echo_interval'': 400, ''admin_state'': ''disable'', ''vrfs'': [{''vrf'': ''RED'', ''admin_state'': ''enable''}]}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make BFD match the task exactly in the default VRF
+      ale.aos8.aos8_bfd_global:
+        config:
+          receive: 250
+          admin_state: enable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd echo-interval 300', 'ip bfd multiplier 3', 'ip bfd transmit 300', 'ip bfd admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd receive 250'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('bfd (transmit|multiplier|echo)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make BFD match the task exactly in the default VRF (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        config:
+          receive: 250
+          admin_state: enable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only this configuration of BFD, in every VRF
+      ale.aos8.aos8_bfd_global:
+        config:
+          receive: 250
+          admin_state: enable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip bfd admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bfd receive 250'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bfd admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrf RED ip bfd admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only this configuration of BFD, in every VRF (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        config:
+          receive: 250
+          admin_state: enable
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_bfd_global:
+        config:
+          transmit: 100
+          vrfs:
+            - vrf: BLUE
+              admin_state: enable
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip bfd transmit 100', 'vrf BLUE ip bfd admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_bfd_global:
+        running_config: |
+          ip bfd interface "t20" transmit 200
+          ip bfd transmit 400
+          ip bfd admin-state enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''transmit'': 400, ''admin_state'': ''enable''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf RED ip bfd admin-state enable
+      ansible.netcommon.cli_command:
+        command: vrf RED ip bfd admin-state enable
+      changed_when: false
+    - name: Disable BFD in one VRF (the default VRF does not change)
+      ale.aos8.aos8_bfd_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip bfd admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf RED ip bfd admin-state enable')
+          - cli.stdout is search('(?m)^ip bfd receive 250')
+          - cli.stdout is search('(?m)^ip bfd admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable BFD in one VRF (the default VRF does not change) (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put every option of BFD back to its default value
+      ale.aos8.aos8_bfd_global:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bfd admin-state disable', 'ip bfd receive 300']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bfd
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip bfd (receive|admin-state enable)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put every option of BFD back to its default value (run again: nothing changes)'
+      ale.aos8.aos8_bfd_global:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip bfd admin-state disable
+        - ip bfd transmit 300
+        - ip bfd receive 300
+        - ip bfd echo-interval 300
+        - ip bfd multiplier 3
+        - no vrf RED
+      changed_when: false
+      failed_when: false

@@ -1,0 +1,9 @@
+! IP Route Manager:
+ip router router-id 1.1.1.20
+ip static-route 10.50.0.0/24 gateway 10.20.0.9 metric 5 
+ipv6 static-route 2001:db8:1::/64 gateway 2001:db8::9 metric 1 
+
+! VRF:
+vrf create RED
+! IP Route Manager:
+vrf RED ip router router-id 2.2.2.10

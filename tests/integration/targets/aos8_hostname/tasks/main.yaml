@@ -67,6 +67,35 @@
           - result is not changed
           - result.commands == []
         fail_msg: '{{ result | to_json }}'
+    - name: Remove the system name
+      ale.aos8.aos8_hostname:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['system name "(none)"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot chassis
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('system name')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the system name (run again: nothing changes)'
+      ale.aos8.aos8_hostname:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
     - name: Override the system name
       ale.aos8.aos8_hostname:
         config:

@@ -1,0 +1,254 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no vrf RED
+    - no vrf BLUE
+    - vrf create RED
+    - vrf default
+    - vrf create BLUE
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Load BGP in the default VRF
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          enabled: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result.commands in [[], ['ip load bgp']]
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip load bgp'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Load BGP in the default VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          enabled: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Load BGP in a VRF
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip load bgp']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip load bgp'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Load BGP in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Load BGP in another VRF in check mode
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: BLUE
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE ip load bgp']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf BLUE ip load')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Load BGP in a VRF, replaced state
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: BLUE
+          enabled: true
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE ip load bgp']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip load bgp'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf BLUE ip load bgp'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Load BGP in a VRF, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: BLUE
+          enabled: true
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Load BGP in a VRF, overridden state
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: RED
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Ask to unload BGP
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: RED
+          enabled: false
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('AOS cannot unload it')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip load bgp'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Load BGP in a VRF that does not exist
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: NOTHERE
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('NOTHERE')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read whether BGP is loaded in the default VRF
+      ale.aos8.aos8_ip_load_bgp:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''enabled'': true}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read whether BGP is loaded in a VRF
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          vrf_name: RED
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''enabled'': true, ''vrf_name'': ''RED''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command for the default VRF without connecting to the switch
+      ale.aos8.aos8_ip_load_bgp:
+        config:
+          default: true
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip load bgp']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_load_bgp:
+        running_config: |
+          ip load bgp
+          vrf RED ip load bgp
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''enabled'': True}'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no vrf RED
+        - no vrf BLUE
+      changed_when: false
+      failed_when: false

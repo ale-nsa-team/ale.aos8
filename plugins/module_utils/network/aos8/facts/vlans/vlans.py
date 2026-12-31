@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -20,20 +19,23 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.base i
 
 
 class VlansFacts(Aos8FactsBase):
-    """Reads the standard VLANs from the output of ``show vlan``"""
+    """Reads the standard VLANs from the output of ``show vlan``, and their spanning tree"""
 
     RESOURCE = "vlans"
     ARGSPEC = VlansArgs
-    COMMAND = "show vlan"
+    COMMAND = ("show vlan", "show configuration snapshot stp")
 
     LINE = re.compile(
         r"^\s*(?P<vlan_id>\d+)\s+std\s+(?P<admin>Ena|Dis)\s+(?P<oper>Ena|Dis)\s+"
         r"(?:Ena|Dis)\s+(?P<mtu>\d+)\s+(?P<name>.*?)\s*$",
     )
+    # the snapshot has a line for each VLAN: only the value that is not the default is kept
+    SPANTREE = re.compile(r"(?m)^\s*spantree vlan (\d+) admin-state disable\s*$")
     STATE = {"Ena": "enable", "Dis": "disable"}
 
     def parse(self, data):
         objs = []
+        disabled = self.SPANTREE.findall(data)
         for line in data.splitlines():
             match = self.LINE.match(line)
             if match:
@@ -46,4 +48,6 @@ class VlansFacts(Aos8FactsBase):
                         "operational_state": self.STATE[match.group("oper")],
                     },
                 )
+                if match.group("vlan_id") in disabled:
+                    objs[-1]["spanning_tree"] = "disable"
         return objs

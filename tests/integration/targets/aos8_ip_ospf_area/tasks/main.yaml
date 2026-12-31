@@ -1,0 +1,443 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - ip load ospf
+    - no ip ospf area 0.0.0.2
+    - no ip ospf area 0.0.0.4
+    - no ip ospf area 0.0.0.5
+    - no ip ospf area 0.0.0.6
+    - no ip ospf area 0.0.0.0
+    - vrf RED ip load ospf
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create the backbone area and a stub area without summary routes
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.0
+          - area_id: 0.0.0.2
+            type: stub
+            summary: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.0', 'ip ospf area 0.0.0.2', 'ip ospf area 0.0.0.2 type stub', 'ip ospf area 0.0.0.2 summary disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.2 type stub'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.2 summary disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create the backbone area and a stub area without summary routes (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.0
+          - area_id: 0.0.0.2
+            type: stub
+            summary: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give existing areas and new ones in the same list, one in a VRF
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: '0'
+            default: true
+          - area_id: '4'
+            type: nssa
+          - area_id: 0.0.0.0
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip ospf area 0.0.0.0', 'ip ospf area 0.0.0.4', 'ip ospf area 0.0.0.4 type nssa']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.4 type nssa'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give existing areas and new ones in the same list, one in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: '0'
+            default: true
+          - area_id: '4'
+            type: nssa
+          - area_id: 0.0.0.0
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the type of an area
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.4
+            type: stub
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.4 type stub']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.4 type stub'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.2 type stub'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the type of an area (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.4
+            type: stub
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the type of an area without summary routes
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.2
+            type: nssa
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.2 type nssa']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.2 type nssa'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.2 summary disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the type of an area without summary routes (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.2
+            type: nssa
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Disable summary routes in check mode
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.4
+            summary: disable
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.4 summary disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('0.0.0.4 summary')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Disable summary routes in a normal area
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.5
+            summary: disable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('can only be disabled in a stub or nssa area')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('0.0.0.5')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give an area that is not valid
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.999
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('999')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the areas from the switch
+      ale.aos8.aos8_ip_ospf_area:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''area_id'': ''0.0.0.2'', ''type'': ''nssa'', ''summary'': ''disable''} in result.gathered'
+          - '{''area_id'': ''0.0.0.0'', ''type'': ''normal'', ''summary'': ''enable'', ''vrf_name'': ''RED''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an area without its type (it goes back to the default values)
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.2
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.2 type normal']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.4 type stub'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('0.0.0.2 type')
+          - cli.stdout is not search('0.0.0.2 summary')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an area without its type (it goes back to the default values) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.2
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only two areas (every other area is removed)
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.0
+          - area_id: 0.0.0.4
+            type: stub
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip ospf area 0.0.0.2'' in result.commands'
+          - '''vrf RED no ip ospf area 0.0.0.0'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.4 type stub'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('0.0.0.2')
+          - cli.stdout is not search('vrf RED ip ospf area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only two areas (every other area is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.0
+          - area_id: 0.0.0.4
+            type: stub
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: '1'
+            type: normal
+            summary: enable
+            vrf_name: BLUE
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip ospf area 0.0.0.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_ospf_area:
+        running_config: "ip ospf area 0.0.0.0\nip ospf area 0.0.0.1\nip ospf area 0.0.0.1 type nssa\nip ospf area 0.0.0.1 default-metric 0 \n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''area_id'': ''0.0.0.0'', ''type'': ''normal'', ''summary'': ''enable''}, {''area_id'': ''0.0.0.1'', ''type'': ''nssa'', ''summary'': ''enable''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove an area
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.4
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip ospf area 0.0.0.4']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('0.0.0.4')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove an area (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        config:
+          - area_id: 0.0.0.4
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip ospf area 0.0.0.6
+      ansible.netcommon.cli_command:
+        command: ip ospf area 0.0.0.6
+      changed_when: false
+    - name: Remove every area
+      ale.aos8.aos8_ip_ospf_area:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip ospf area 0.0.0.6', 'no ip ospf area 0.0.0.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ospf area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every area (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_area:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip ospf area 0.0.0.2
+        - no ip ospf area 0.0.0.4
+        - no ip ospf area 0.0.0.5
+        - no ip ospf area 0.0.0.6
+        - no ip ospf area 0.0.0.0
+        - no vrf RED
+      changed_when: false
+      failed_when: false

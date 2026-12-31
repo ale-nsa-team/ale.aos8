@@ -93,7 +93,7 @@ Parameters
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - The AOS configuration has no sections, so this module has no ``parents`` option.
 - After lines are sent, the configuration is also saved to flash when ``ansible_aos_write_memory_flash`` is ``true``, which is the default of the connection. Set it to ``false`` to let ``save_when`` decide.

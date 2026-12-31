@@ -1,0 +1,7 @@
+! BFD:
+ip bfd admin-state enable
+
+! VRF:
+vrf create RED
+! BFD:
+vrf RED ip bfd admin-state enable

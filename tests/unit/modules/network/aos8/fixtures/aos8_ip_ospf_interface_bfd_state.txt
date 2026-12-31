@@ -1,0 +1,13 @@
+! OSPF:
+ip load ospf
+ip ospf area 0.0.0.0
+ip ospf interface "val 31"
+ip ospf interface "val 31" area 0.0.0.0
+ip ospf interface "val 31" bfd-state enable 
+ip ospf interface "val32"
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip load ospf
+vrf RED ip ospf interface "red33"
+vrf RED ip ospf interface "red33" bfd-state enable 

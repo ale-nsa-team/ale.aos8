@@ -1,4 +1,5 @@
 ! IP Route Manager:
+ip router router-id 10.10.10.1
 ip static-route 172.31.251.0/24 interface int_20 metric 1 
 ip static-route 172.31.252.0/24 gateway 10.10.10.2 metric 1 
 ip static-route 172.31.253.0/24 gateway 10.10.10.2 metric 1 tag 7 name "valroute"
@@ -8,3 +9,5 @@ ip static-route 172.31.255.0/24 gateway 10.10.10.2 metric 1
 ! VRF:
 vrf create vrf-val
 ! IP Route Manager:
+ip import evi 50 all-routes
+ip export all-routes

@@ -1,0 +1,333 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - ip load bgp
+    - vrf default
+    - ip bgp admin-state disable
+    - no ip bgp neighbor 10.10.10.21
+    - no ip bgp neighbor 10.10.10.22
+    - no ip bgp neighbor 10.10.10.23
+    - ip bgp cluster-id 0.0.0.0
+    - no ip bgp client-to-client reflection
+    - no ip bgp evpn-fabric-autonomous-system
+    - no ip bgp address-family evpn
+    - ip bgp bfd-state disable
+    - ip bgp autonomous-system 1
+    - ip bgp autonomous-system 65001
+    - ip bgp address-family evpn
+    - ip bgp neighbor 10.10.10.21
+    - ip bgp neighbor 10.10.10.22
+    - ip bgp neighbor 10.10.10.23
+    - ip bgp neighbor 10.10.10.21 remote-as 65021
+    - ip bgp neighbor 10.10.10.22 remote-as 65021
+    - ip bgp neighbor 10.10.10.23 remote-as 65021
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the administrative state of two neighbors
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.21
+            admin_state: enable
+          - ip_address: 10.10.10.22
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.21 admin-state enable', 'ip bgp neighbor 10.10.10.22 admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.22 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the administrative state of two neighbors (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.21
+            admin_state: enable
+          - ip_address: 10.10.10.22
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a neighbor already set and another one in the same list
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.21
+            admin_state: enable
+          - ip_address: 10.10.10.23
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.23 admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.23 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give a neighbor already set and another one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.21
+            admin_state: enable
+          - ip_address: 10.10.10.23
+            admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a neighbor that does not exist
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.21
+            admin_state: enable
+          - ip_address: 10.10.10.99
+            admin_state: enable
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('BGP neighbor 10.10.10.99 does not exist')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.10.10.99')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Disable it for one neighbor, replaced state
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.22
+            admin_state: disable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.22 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ip bgp neighbor 10.10.10.22 admin-state enable')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Disable it for one neighbor, replaced state (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.22
+            admin_state: disable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the administrative state from the switch
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - '{''ip_address'': ''10.10.10.23'', ''admin_state'': ''enable''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep it for one neighbor only
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.23
+            admin_state: enable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''ip bgp neighbor 10.10.10.21 admin-state disable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.23 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.10.10.21 admin-state')
+          - cli.stdout is not search('10.10.10.22 admin-state')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep it for one neighbor only (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.23
+            admin_state: enable
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 192.0.2.1
+            admin_state: enable
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip bgp neighbor 192.0.2.1 admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        running_config: |
+          ip bgp neighbor 192.0.2.1
+          ip bgp neighbor 192.0.2.1 admin-state enable
+          vrf RED ip bgp neighbor 192.0.2.9 admin-state enable
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''ip_address'': ''192.0.2.1'', ''admin_state'': ''enable''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip bgp neighbor 10.10.10.21 admin-state enable
+      ansible.netcommon.cli_command:
+        command: ip bgp neighbor 10.10.10.21 admin-state enable
+      changed_when: false
+    - name: Put one neighbor back to the default value
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.23
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.23 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21 admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip bgp neighbor 10.10.10.23'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.10.10.23 admin-state')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put one neighbor back to the default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        config:
+          - ip_address: 10.10.10.23
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put every neighbor back to the default value
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip bgp neighbor 10.10.10.21 admin-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot bgp
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip bgp neighbor 10.10.10.21'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('admin-state ')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put every neighbor back to the default value (run again: nothing changes)'
+      ale.aos8.aos8_ip_bgp_neighbor_admin_state:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - ip bgp admin-state disable
+        - no ip bgp neighbor 10.10.10.21
+        - no ip bgp neighbor 10.10.10.22
+        - no ip bgp neighbor 10.10.10.23
+        - ip bgp cluster-id 0.0.0.0
+        - no ip bgp client-to-client reflection
+        - no ip bgp evpn-fabric-autonomous-system
+        - no ip bgp address-family evpn
+        - ip bgp bfd-state disable
+        - ip bgp autonomous-system 1
+      changed_when: false
+      failed_when: false

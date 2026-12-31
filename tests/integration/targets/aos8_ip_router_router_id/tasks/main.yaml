@@ -1,0 +1,230 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - ip router primary-address 10.255.9.9
+    - ip router router-id 10.255.1.9
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Set the router ID
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.1.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the router ID (run again: nothing changes)'
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Replace the router ID
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.2
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.1.2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.2'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('router-id 10.255.1.1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Replace the router ID (run again: nothing changes)'
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.2
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the router ID in check mode
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.3
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.1.3']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a router ID that is not valid
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 0.0.0.0
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('is not a valid router ID')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the router ID from the switch
+      ale.aos8.aos8_ip_router_router_id:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.gathered == {''router_id'': ''10.255.1.2''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Override the router ID
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.4
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.1.4']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.4'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Override the router ID (run again: nothing changes)'
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 10.255.1.4
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the router ID back to the address that the switch uses by default
+      ale.aos8.aos8_ip_router_router_id:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.9.9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.9.9'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('router-id 10.255.1.4')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the router ID back to the address that the switch uses by default (run again: nothing changes)'
+      ale.aos8.aos8_ip_router_router_id:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command for a router ID without connecting to the switch
+      ale.aos8.aos8_ip_router_router_id:
+        config:
+          router_id: 1.1.1.1
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip router router-id 1.1.1.1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_router_router_id:
+        running_config: |
+          ip router router-id 1.1.1.10
+          vrf RED ip router router-id 2.2.2.10
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == {''router_id'': ''1.1.1.10''}'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+      changed_when: false
+      failed_when: false

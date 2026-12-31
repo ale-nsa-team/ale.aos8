@@ -1,0 +1,7 @@
+! OSPF:
+ip load ospf
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip load ospf

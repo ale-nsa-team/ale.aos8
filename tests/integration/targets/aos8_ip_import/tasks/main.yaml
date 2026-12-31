@@ -1,0 +1,396 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip import vrf RED
+    - no ip import isid 1500
+    - no vrf RED
+    - no vrf BLUE
+    - vrf create RED
+    - vrf default
+    - vrf create BLUE
+    - vrf default
+    - ip route-map "R1" sequence-number 50 action permit
+    - vrf RED ip export all-routes
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Import every route of another VRF and of an EVPN instance
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+          - source_type: evi
+            evi: 5000
+            dest_vrf_name: BLUE
+            all_routes: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip import vrf RED all-routes', 'vrf BLUE ip import evi 5000 all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip import vrf RED all-routes'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf BLUE ip import evi 5000 all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Import every route of another VRF and of an EVPN instance (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+          - source_type: evi
+            evi: 5000
+            dest_vrf_name: BLUE
+            all_routes: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing import and new ones in the same list
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+          - source_type: isid
+            isid: 1500
+            all_routes: true
+          - source_type: vrf
+            src_vrf_default: true
+            dest_vrf_name: RED
+            all_routes: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip import isid 1500 all-routes', 'vrf RED ip import vrf default all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip import isid 1500 all-routes'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip import vrf default all-routes'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing import and new ones in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+          - source_type: isid
+            isid: 1500
+            all_routes: true
+          - source_type: vrf
+            src_vrf_default: true
+            dest_vrf_name: RED
+            all_routes: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Filter an import with a route map (it is created again)
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            route_map: R1
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip import vrf RED', 'ip import vrf RED route-map R1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip import isid 1500 all-routes'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('ip import vrf "?RED"? route-map "?R1')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Filter an import with a route map (it is created again) (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            route_map: R1
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Import in check mode
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: BLUE
+            all_routes: true
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip import vrf BLUE all-routes']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('import vrf BLUE')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Leave out what is imported
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: BLUE
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('needs all_routes or route_map')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave out the source
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: evi
+            all_routes: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('evi is needed when source_type is evi')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a route map that does not exist
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: BLUE
+            route_map: NOTHERE
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('NOTHERE')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the imports from the switch
+      ale.aos8.aos8_ip_import:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 4
+          - '{''source_type'': ''vrf'', ''src_vrf_name'': ''RED'', ''route_map'': ''R1''} in result.gathered'
+          - '{''source_type'': ''evi'', ''evi'': 5000, ''dest_vrf_name'': ''BLUE'', ''all_routes'': True} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one import (every other one is removed)
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip import isid 1500'' in result.commands'
+          - '''vrf BLUE no ip import evi 5000'' in result.commands'
+          - '''vrf RED no ip import vrf default'' in result.commands'
+          - '''ip import vrf RED all-routes'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip import vrf RED all-routes'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('isid')
+          - cli.stdout is not search('evi')
+          - cli.stdout is not search('vrf default')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one import (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+            all_routes: true
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: GREEN
+            route_map: ONLY-LOOPBACKS
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip import vrf GREEN route-map ONLY-LOOPBACKS']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_import:
+        running_config: |
+          ip import evi 50 all-routes
+          vrf RED ip import vrf default all-routes
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''source_type'': ''evi'', ''evi'': 50, ''all_routes'': True}, {''source_type'': ''vrf'', ''src_vrf_default'': True, ''dest_vrf_name'': ''RED'', ''all_routes'': True}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove an import
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip import vrf RED']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip import')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove an import (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        config:
+          - source_type: vrf
+            src_vrf_name: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - vrf BLUE ip import vrf RED all-routes
+      ansible.netcommon.cli_command:
+        command: vrf BLUE ip import vrf RED all-routes
+      changed_when: false
+    - name: Remove every import
+      ale.aos8.aos8_ip_import:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf BLUE no ip import vrf RED']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip import')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every import (run again: nothing changes)'
+      ale.aos8.aos8_ip_import:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip import vrf RED
+        - no ip import isid 1500
+        - no ip route-map "R1"
+        - no vrf RED
+        - no vrf BLUE
+      changed_when: false
+      failed_when: false

@@ -1,0 +1,7 @@
+! SVCMGR:
+service access port 1/1/7 
+service 100 spb isid 10100 bvlan 4001
+service 101 spb isid 10101 bvlan 4001 multicast-mode tandem description "spb: admin-state disable" vlan-xlation enable admin-state disable
+service 110 spb isid 10110 bvlan 4002 vlan-xlation enable pseudo-wire enable
+service 120 spb isid 10120 bvlan 4001 e-tree enable
+service 130 vxlan vnid 1300

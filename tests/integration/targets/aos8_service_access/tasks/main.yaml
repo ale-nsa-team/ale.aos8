@@ -1,0 +1,508 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vrf RED no service 1300 sap port 1/1/21:10
+    - vrf RED no service 1300 sap port 1/1/21:20
+    - vrf RED no service 1300 sap port 1/1/22:20
+    - vrf RED no service 1300 sap port 1/1/22:40
+    - vrf RED no service 1300 sap port 1/1/21:30-32
+    - vrf RED no service 1300 sap port 1/1/21:0
+    - vrf RED no service 1300 sap port 1/1/21:all
+    - vrf RED no service 1300 sap port 1/1/21:20.30
+    - vrf RED no service 1300 sap linkagg 41:20
+    - vrf RED no service 1301 sap port 1/1/21:10
+    - vrf RED no service 1301 sap port 1/1/21:20
+    - vrf RED no service 1301 sap port 1/1/22:20
+    - vrf RED no service 1301 sap port 1/1/22:40
+    - vrf RED no service 1301 sap port 1/1/21:30-32
+    - vrf RED no service 1301 sap port 1/1/21:0
+    - vrf RED no service 1301 sap port 1/1/21:all
+    - vrf RED no service 1301 sap port 1/1/21:20.30
+    - vrf RED no service 1301 sap linkagg 41:20
+    - no service 1310 sap port 1/1/21:10
+    - no service 1310 sap port 1/1/21:20
+    - no service 1310 sap port 1/1/22:20
+    - no service 1310 sap port 1/1/22:40
+    - no service 1310 sap port 1/1/21:30-32
+    - no service 1310 sap port 1/1/21:0
+    - no service 1310 sap port 1/1/21:all
+    - no service 1310 sap port 1/1/21:20.30
+    - no service 1310 sap linkagg 41:20
+    - vrf RED no ip interface "irb1300"
+    - vrf RED no ip interface "irb1301"
+    - vrf RED no service 1300
+    - vrf RED no service 1301
+    - vrf RED no service 1302
+    - vrf RED no service 1303
+    - no service 1310
+    - no service 1311
+    - no service 1312
+    - no service 1313
+    - no service access port 1/1/21
+    - no service access port 1/1/22
+    - no service access port 1/1/23
+    - no service access linkagg 41
+    - no service access linkagg 42
+    - no linkagg static agg 41
+    - no linkagg static agg 42
+    - no vrf BLUE
+    - no vrf RED
+    - linkagg static agg 41 size 2 admin-state enable
+    - linkagg static agg 42 size 2 admin-state enable
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Make access ports, one of them with a description
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: to server
+            vlan_xlation: enable
+          - port: 1/1/22-23
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service access port 1/1/21 description "to server" vlan-xlation enable', 'service access port 1/1/22', 'service access port 1/1/23']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service access port 1/1/21 vlan-xlation enable description "to server"'' in cli.stdout_lines | map(''trim'')'
+          - '''service access port 1/1/22'' in cli.stdout_lines | map(''trim'')'
+          - '''service access port 1/1/23'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make access ports, one of them with a description (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: to server
+            vlan_xlation: enable
+          - port: 1/1/22-23
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make link aggregates EVPN Ethernet segments
+      ale.aos8.aos8_service_access:
+        config:
+          - agg_id: 41
+            vlan_xlation: enable
+            evpn_ethernet_segment: enable
+            esi: 00:00:04:05:06
+            multi_homing: all-active
+            es_description: rack 4
+          - agg_id: 42
+            vlan_xlation: enable
+            evpn_ethernet_segment: enable
+            esi: 00:00:04:05:07
+            multi_homing: single-active
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service access linkagg 41 description "rack 4" vlan-xlation enable evpn-ethernet-segment enable esi 00:00:04:05:06 multi-homing all-active', 'service access linkagg 42 vlan-xlation
+            enable evpn-ethernet-segment enable esi 00:00:04:05:07']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service access linkagg 42 vlan-xlation enable evpn-ethernet-segment enable esi 00:00:04:05:07'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is search('service access linkagg 41 vlan-xlation enable evpn-ethernet-segment enable .*esi 00:00:04:05:06')
+          - cli.stdout is search('service access linkagg 41 .*multi-homing all-active')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make link aggregates EVPN Ethernet segments (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - agg_id: 41
+            vlan_xlation: enable
+            evpn_ethernet_segment: enable
+            esi: 00:00:04:05:06
+            multi_homing: all-active
+            es_description: rack 4
+          - agg_id: 42
+            vlan_xlation: enable
+            evpn_ethernet_segment: enable
+            esi: 00:00:04:05:07
+            multi_homing: single-active
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give existing ports in the same list as a change
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: to server
+          - port: 1/1/22
+            hybrid: enable
+          - port: 1/1/23
+            evpn_ethernet_segment: enable
+            vlan_xlation: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service access port 1/1/22 hybrid enable', 'service access port 1/1/23 vlan-xlation enable evpn-ethernet-segment enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''service access port 1/1/22 hybrid enable'' in cli.stdout_lines | map(''trim'')'
+          - '''service access port 1/1/23 vlan-xlation enable evpn-ethernet-segment enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give existing ports in the same list as a change (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: to server
+          - port: 1/1/22
+            hybrid: enable
+          - port: 1/1/23
+            evpn_ethernet_segment: enable
+            vlan_xlation: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the description in check mode
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: x
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service access port 1/1/21 description "x"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('description "to server"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Change the mode of an Ethernet segment
+      ale.aos8.aos8_service_access:
+        config:
+          - agg_id: 41
+            multi_homing: single-active
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('Remove the access port first')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Use a port that does not exist
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/199
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/199')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the access ports from the switch
+      ale.aos8.aos8_service_access:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 5
+          - '{''port'': ''1/1/21'', ''vlan_xlation'': ''enable'', ''description'': ''to server''} in result.gathered'
+          - '{''agg_id'': 41, ''vlan_xlation'': ''enable'', ''evpn_ethernet_segment'': ''enable'', ''esi'': ''00:00:04:05:06'', ''multi_homing'': ''all-active'', ''description'': ''rack 4''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make ports match the task exactly (the options left out go back to their default value)
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+          - port: 1/1/22
+            hybrid: disable
+          - port: 1/1/23
+            evpn_ethernet_segment: disable
+            vlan_xlation: disable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['service access port 1/1/21 no description', 'service access port 1/1/22 hybrid disable', 'service access port 1/1/23 evpn-ethernet-segment disable', 'service access port
+            1/1/23 vlan-xlation disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('to server')
+          - cli.stdout is not search('hybrid enable')
+          - cli.stdout is not search('service access port 1/1/23 vlan')
+          - cli.stdout is search('(?m)service access port 1/1/21 vlan-xlation enable\\s*$')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make ports match the task exactly (the options left out go back to their default value) (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+          - port: 1/1/22
+            hybrid: disable
+          - port: 1/1/23
+            evpn_ethernet_segment: disable
+            vlan_xlation: disable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only one access port (every other one is removed)
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: server
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no service access port 1/1/22'' in result.commands'
+          - '''no service access port 1/1/23'' in result.commands'
+          - '''no service access linkagg 41'' in result.commands'
+          - '''no service access linkagg 42'' in result.commands'
+          - '''service access port 1/1/21 description "server"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service access port 1/1/22')
+          - cli.stdout is not search('service access port 1/1/23')
+          - cli.stdout is not search('service access linkagg')
+          - cli.stdout is search('description "server"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only one access port (every other one is removed) (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+            description: server
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_service_access:
+        config:
+          - agg_id: 10
+            agg_id_range_end: 11
+            description: to rack 5
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['service access linkagg 10 description "to rack 5"', 'service access linkagg 11 description "to rack 5"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_service_access:
+        running_config: "service access port 1/1/5 hybrid enable \nservice access linkagg 10 vlan-xlation enable evpn-ethernet-segment enable multi-homing all-active description \"ten\"\n"
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''port'': ''1/1/5'', ''hybrid'': ''enable''}, {''agg_id'': 10, ''vlan_xlation'': ''enable'', ''evpn_ethernet_segment'': ''enable'', ''multi_homing'': ''all-active'', ''description'':
+            ''ten''}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove an access port
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service access port 1/1/21']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service access')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove an access port (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        config:
+          - port: 1/1/21
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - service access port 1/1/22
+      ansible.netcommon.cli_command:
+        command: service access port 1/1/22
+      changed_when: false
+    - name: Remove every access port
+      ale.aos8.aos8_service_access:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no service access port 1/1/22']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot svcmgr
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('service access')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every access port (run again: nothing changes)'
+      ale.aos8.aos8_service_access:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - vrf RED no service 1300 sap port 1/1/21:10
+        - vrf RED no service 1300 sap port 1/1/21:20
+        - vrf RED no service 1300 sap port 1/1/22:20
+        - vrf RED no service 1300 sap port 1/1/22:40
+        - vrf RED no service 1300 sap port 1/1/21:30-32
+        - vrf RED no service 1300 sap port 1/1/21:0
+        - vrf RED no service 1300 sap port 1/1/21:all
+        - vrf RED no service 1300 sap port 1/1/21:20.30
+        - vrf RED no service 1300 sap linkagg 41:20
+        - vrf RED no service 1301 sap port 1/1/21:10
+        - vrf RED no service 1301 sap port 1/1/21:20
+        - vrf RED no service 1301 sap port 1/1/22:20
+        - vrf RED no service 1301 sap port 1/1/22:40
+        - vrf RED no service 1301 sap port 1/1/21:30-32
+        - vrf RED no service 1301 sap port 1/1/21:0
+        - vrf RED no service 1301 sap port 1/1/21:all
+        - vrf RED no service 1301 sap port 1/1/21:20.30
+        - vrf RED no service 1301 sap linkagg 41:20
+        - no service 1310 sap port 1/1/21:10
+        - no service 1310 sap port 1/1/21:20
+        - no service 1310 sap port 1/1/22:20
+        - no service 1310 sap port 1/1/22:40
+        - no service 1310 sap port 1/1/21:30-32
+        - no service 1310 sap port 1/1/21:0
+        - no service 1310 sap port 1/1/21:all
+        - no service 1310 sap port 1/1/21:20.30
+        - no service 1310 sap linkagg 41:20
+        - vrf RED no ip interface "irb1300"
+        - vrf RED no ip interface "irb1301"
+        - vrf RED no service 1300
+        - vrf RED no service 1301
+        - vrf RED no service 1302
+        - vrf RED no service 1303
+        - no service 1310
+        - no service 1311
+        - no service 1312
+        - no service 1313
+        - no service access port 1/1/21
+        - no service access port 1/1/22
+        - no service access port 1/1/23
+        - no service access linkagg 41
+        - no service access linkagg 42
+        - no linkagg static agg 41
+        - no linkagg static agg 42
+        - no vrf BLUE
+        - no vrf RED
+      changed_when: false
+      failed_when: false

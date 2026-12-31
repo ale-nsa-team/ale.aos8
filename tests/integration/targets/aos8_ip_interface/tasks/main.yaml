@@ -1,0 +1,704 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vlan 30 admin-state enable
+    - vlan 31 admin-state enable
+    - vlan 32 admin-state enable
+    - vlan 33 admin-state enable
+    - vlan 34 admin-state enable
+    - no ip interface "if30"
+    - no ip interface "if 32"
+    - no ip interface "if34"
+    - no ip interface "ifbad"
+    - no ip interface "irb100"
+    - no ip interface "Loopback0"
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create Loopback0, an interface on a VLAN and an interface in a VRF
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: Loopback0
+            address: 10.255.0.1
+          - if_name: if30
+            address: 10.10.30.1
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: if31
+            vrf_name: RED
+            address: 10.10.31.1
+            mask: 255.255.255.0
+            vlan: 31
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "Loopback0" address 10.255.0.1', 'ip interface "if30" address 10.10.30.1 mask 255.255.255.0 vlan 30', 'vrf RED ip interface "if31" address 10.10.31.1 mask 255.255.255.0
+            vlan 31']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "Loopback0" address 10.255.0.1')
+          - cli.stdout is search('ip interface "if30" address 10.10.30.1 mask 255.255.255.0 vlan 30 ifindex')
+          - cli.stdout is search('vrf RED ip interface "if31" address 10.10.31.1 mask 255.255.255.0 vlan 31 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create Loopback0, an interface on a VLAN and an interface in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: Loopback0
+            address: 10.255.0.1
+          - if_name: if30
+            address: 10.10.30.1
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: if31
+            vrf_name: RED
+            address: 10.10.31.1
+            mask: 255.255.255.0
+            vlan: 31
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the address of an interface
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if30" address 10.10.30.2 mask 255.255.255.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2 mask 255.255.255.0 vlan 30 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the address of an interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change every option of an interface
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            admin_state: disable
+            forward: false
+            local_proxy_arp: true
+            encapsulation: snap
+            primary: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if30" admin-state disable no forward local-proxy-arp primary snap']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2 mask 255.255.255.0 admin-state disable vlan 30 no forward')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change every option of an interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            admin_state: disable
+            forward: false
+            local_proxy_arp: true
+            encapsulation: snap
+            primary: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Replace an interface (the options go back to their default value)
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if30" admin-state enable forward no local-proxy-arp no primary eth2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2 mask 255.255.255.0 vlan 30 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Replace an interface (the options go back to their default value) (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give the default value of every option
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            default: true
+            interface_type: standard
+            admin_state: enable
+            forward: true
+            local_proxy_arp: false
+            encapsulation: eth2
+            primary: false
+            ifindex: 9
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the address of Loopback0
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "Loopback0"', 'ip interface "Loopback0" address 10.255.0.2']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "Loopback0" address 10.255.0.2')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the address of Loopback0 (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing interface and a new one in the same list
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: if 32
+            address: 10.10.32.1/24
+            vlan: 32
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if 32" address 10.10.32.1 mask 255.255.255.0 vlan 32']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if 32" address 10.10.32.1 mask 255.255.255.0 vlan 32 ifindex')
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2 mask 255.255.255.0 vlan 30 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing interface and a new one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: if 32
+            address: 10.10.32.1/24
+            vlan: 32
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move an interface to another VLAN
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if 32
+            vlan: 33
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if 32" vlan 33']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if 32" address 10.10.32.1 mask 255.255.255.0 vlan 33 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move an interface to another VLAN (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if 32
+            vlan: 33
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create an interface in check mode
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if34
+            address: 10.10.34.1
+            mask: 255.255.255.0
+            vlan: 34
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "if34" address 10.10.34.1 mask 255.255.255.0 vlan 34']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('if34')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Bind an interface to a VLAN and to a service
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if34
+            address: 10.10.34.1
+            mask: 255.255.255.0
+            vlan: 34
+            service: 100
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('vlan and service cannot be used together')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('if34')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give an address that is already in use
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: ifbad
+            address: 10.10.30.9
+            mask: 255.255.255.0
+            vlan: 34
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command .*must not conflict')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the IP interfaces from the switch
+      ale.aos8.aos8_ip_interface:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - (result.gathered | selectattr('if_name', 'equalto', 'if30') | first).address == '10.10.30.2'
+          - (result.gathered | selectattr('if_name', 'equalto', 'if30') | first).vlan == 30
+          - (result.gathered | selectattr('if_name', 'equalto', 'if30') | first).ifindex > 0
+          - (result.gathered | selectattr('if_name', 'equalto', 'if31') | first).vrf_name == 'RED'
+          - '(result.gathered | selectattr(''if_name'', ''equalto'', ''Loopback0'') | first) == {''interface_type'': ''standard'', ''if_name'': ''Loopback0'', ''address'': ''10.255.0.2''}'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only int_10, if30 and Loopback0 (every other interface is removed)
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: int_10
+            address: 10.10.10.1
+            mask: 255.255.255.0
+            vlan: 10
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED no ip interface "if31"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('if31')
+          - cli.stdout is not search('if 32')
+          - cli.stdout is not search('ifbad')
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1')
+          - cli.stdout is search('ip interface "if30" address 10.10.30.2')
+          - cli.stdout is search('ip interface "Loopback0" address 10.255.0.2')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only int_10, if30 and Loopback0 (every other interface is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: int_10
+            address: 10.10.10.1
+            mask: 255.255.255.0
+            vlan: 10
+          - if_name: if30
+            address: 10.10.30.2
+            mask: 255.255.255.0
+            vlan: 30
+          - if_name: Loopback0
+            address: 10.255.0.2
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create an interface on a service
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: irb100
+            address: 10.10.100.1
+            mask: 255.255.255.0
+            service: 100
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip interface "irb100" address 10.10.100.1 mask 255.255.255.0 service 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb100" address 10.10.100.1 mask 255.255.255.0 service 100 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create an interface on a service (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: irb100
+            address: 10.10.100.1
+            mask: 255.255.255.0
+            service: 100
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move an interface from a service to a VLAN
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: irb100
+            vlan: 34
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "irb100"', 'ip interface "irb100" address 10.10.100.1 mask 255.255.255.0 vlan 34']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is search('ip interface "irb100" address 10.10.100.1 mask 255.255.255.0 vlan 34 ifindex')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move an interface from a service to a VLAN (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: irb100
+            vlan: 34
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands for the management interfaces without connecting to the switch
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: emp
+            interface_type: emp
+            address: 192.168.1.10
+            mask: 255.255.255.0
+          - if_name: master emp
+            interface_type: master_emp
+            address: 192.168.1.11
+            mask: 255.255.255.0
+          - if_name: local
+            interface_type: local_chassis
+            chassis_id: '1'
+            address: 192.168.1.12
+            mask: 255.255.255.0
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip interface emp address 192.168.1.10 mask 255.255.255.0', 'ip interface master emp address 192.168.1.11 mask 255.255.255.0', 'ip interface local chassis-id 1 address 192.168.1.12
+            mask 255.255.255.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands for the options of some models without connecting to the switch
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: vip50
+            vip_address: 10.50.0.1
+            mask: 255.255.255.0
+            vlan: 50
+          - if_name: if51
+            address: 10.51.0.1
+            mask: 255.255.255.0
+            vlan: 51
+            mapped_cvlan: 100
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip interface "vip50" vip-address 10.50.0.1 mask 255.255.255.0 vlan 50', 'ip interface "if51" address 10.51.0.1 mask 255.255.255.0 vlan 51 mapped-cvlan 100']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_interface:
+        running_config: |
+          ip interface "Loopback0" address 1.1.1.10
+          ip interface "users" address 10.20.0.1 mask 255.255.255.0 admin-state disable vlan 20 no forward ifindex 1
+          vrf RED ip interface "red22" address 10.22.0.1 mask 255.255.255.0 vlan 22 ifindex 2
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''interface_type'': ''standard'', ''if_name'': ''Loopback0'', ''address'': ''1.1.1.10''}, {''interface_type'': ''standard'', ''if_name'': ''users'', ''address'': ''10.20.0.1'',
+            ''mask'': ''255.255.255.0'', ''admin_state'': ''disable'', ''vlan'': 20, ''ifindex'': 1, ''forward'': False}, {''interface_type'': ''standard'', ''if_name'': ''red22'', ''vrf_name'': ''RED'',
+            ''address'': ''10.22.0.1'', ''mask'': ''255.255.255.0'', ''vlan'': 22, ''ifindex'': 2}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove an interface
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip interface "if30"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('"if30"')
+          - cli.stdout is search('ip interface "int_10" address 10.10.10.1')
+          - cli.stdout is search('"Loopback0"')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove an interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        config:
+          - if_name: if30
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every IP interface except the management interfaces
+      ale.aos8.aos8_ip_interface:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip interface "Loopback0"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip interface "')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every IP interface except the management interfaces (run again: nothing changes)'
+      ale.aos8.aos8_ip_interface:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip interface "if30"
+        - no ip interface "if 32"
+        - no ip interface "if34"
+        - no ip interface "ifbad"
+        - no ip interface "irb100"
+        - no ip interface "Loopback0"
+        - no vrf RED
+        - no vlan 30
+        - no vlan 31
+        - no vlan 32
+        - no vlan 33
+        - no vlan 34
+        - ip interface "int_10" address 10.10.10.1 mask 255.255.255.0 vlan 10
+      changed_when: false
+      failed_when: false

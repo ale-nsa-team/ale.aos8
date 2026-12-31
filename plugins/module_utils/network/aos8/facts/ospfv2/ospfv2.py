@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import, division, print_function
 
-
 __metaclass__ = type
 
 """
@@ -17,58 +16,90 @@ from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.argspec.ospf
     OspfV2_Args,
 )
 from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.base import Aos8FactsBase
+from ansible_collections.ale.aos8.plugins.module_utils.network.aos8.facts.redistribute import (
+    ROUTING,
+    read_redistribution,
+    read_router_ids,
+)
 
 
 class OspfV2_Facts(Aos8FactsBase):
-    """Reads the OSPFv2 configuration of the default VRF from the configuration snapshot"""
+    """Reads the OSPFv2 configuration of every VRF from the configuration snapshot"""
 
     RESOURCE = "ospfv2"
     ARGSPEC = OspfV2_Args
-    COMMAND = "show configuration snapshot ospf"
+    COMMAND = ("show configuration snapshot ospf", ROUTING)
 
-    INTERFACE = re.compile(r'^ip\s+ospf\s+interface\s+"?(?P<name>[^"\s]+)"?(?P<options>.*)$')
+    # a stub area shows that it has no default metric, an NSSA area shows that it has one
+    NO_METRIC = r"no ip ospf area (?P<area_id>\S+) default-metric 0\s*$"
+    INTERFACE = re.compile(r'(?:"(?P<name>[^"]+)"|(?P<plain>\S+))(?P<options>.*)$')
 
     def parse(self, data):
-        loaded = False
-        admin_state = "disable"
-        areas = []
-        interfaces = {}
-        for line in data.splitlines():
-            line = line.strip()
-            if line.startswith("vrf "):
-                break
-            if line == "ip load ospf":
-                loaded = True
-                continue
-            match = re.match(r"^ip\s+ospf\s+area\s+(\S+)\s*$", line)
+        found = {}
+        for entry in self.matches(r"ip (?P<load>load )?ospf(?P<text>.*)$", data):
+            vrf = found.setdefault(
+                entry.get("vrf_name"),
+                {
+                    "loaded": False,
+                    "config": {"admin_state": "disable"},
+                    "areas": {},
+                    "interfaces": {},
+                },
+            )
+            vrf["loaded"] = vrf["loaded"] or bool(entry.get("load"))
+            self._read(entry.get("text", "").strip(), vrf)
+        for entry in self.matches(self.NO_METRIC, data):
+            vrf = found.get(entry.get("vrf_name"))
+            if vrf and entry["area_id"] in vrf["areas"]:
+                vrf["areas"][entry["area_id"]]["default_metric"] = False
+        read_router_ids(data, dict((name, vrf["config"]) for name, vrf in found.items()))
+        for name, entries in read_redistribution(data, "ospf").items():
+            if name in found:
+                found[name]["config"]["redistribute"] = entries
+        vrfs = dict((name, self._result(vrf)) for name, vrf in found.items() if vrf["loaded"])
+        result = vrfs.pop(None, {})
+        if vrfs:
+            result["vrfs"] = [dict(vrfs[name], vrf=name) for name in sorted(vrfs)]
+        return result
+
+    def _read(self, text, vrf):
+        keyword, _space, rest = text.partition(" ")
+        words = rest.split()
+        if keyword in ("admin-state", "bfd-state") and words:
+            name, value = (
+                ("admin_state", words[0]) if keyword[0] == "a" else ("bfd", words[0] == "enable")
+            )
+            vrf["config"][name] = value
+        elif keyword == "spf-timer":
+            spf = vrf["config"].setdefault("timers", {"spf": {}})["spf"]
+            spf.update(zip(words[::2], words[1::2]))
+        elif keyword == "area" and words:
+            area = vrf["areas"].setdefault(words[0], {"area_id": words[0]})
+            if words[1:2] in (["type"], ["summary"]):
+                area[words[1]] = words[2]
+            if words[1:] == ["type", "nssa"]:
+                area["default_metric"] = False
+            elif words[1:2] == ["default-metric"]:
+                area.pop("default_metric", None)
+        elif keyword == "interface":
+            match = self.INTERFACE.match(rest)
             if match:
-                areas.append(match.group(1))
-                continue
-            match = re.match(r"^ip\s+ospf\s+admin-state\s+(enable|disable)", line)
-            if match:
-                admin_state = match.group(1)
-                continue
-            match = self.INTERFACE.match(line)
-            if match:
-                entry = interfaces.setdefault(match.group("name"), {"admin_state": "disable"})
+                name = match.group("name") or match.group("plain")
+                entry = vrf["interfaces"].setdefault(name, {"admin_state": "disable"})
                 options = match.group("options").split()
-                if "area" in options[:-1]:
-                    entry["area"] = options[options.index("area") + 1]
-                if "admin-state" in options[:-1]:
-                    entry["admin_state"] = options[options.index("admin-state") + 1]
-        if not loaded:
-            return {}
-        config = {"admin_state": admin_state}
-        if areas:
-            config["areas"] = []
-            for area_id in areas:
-                area = {"area_id": area_id}
-                members = [
-                    {"interface": name, "admin_state": entry["admin_state"]}
-                    for name, entry in interfaces.items()
-                    if entry.get("area") == area_id
-                ]
-                if members:
-                    area["interfaces"] = members
-                config["areas"].append(area)
+                if options[:1] in (["area"], ["admin-state"]):
+                    entry[options[0].replace("-", "_")] = options[1]
+
+    @staticmethod
+    def _result(vrf):
+        config = vrf["config"]
+        for area_id, area in vrf["areas"].items():
+            members = [
+                {"interface": name, "admin_state": entry["admin_state"]}
+                for name, entry in vrf["interfaces"].items()
+                if entry.get("area") == area_id
+            ]
+            if members:
+                area["interfaces"] = members
+            config.setdefault("areas", []).append(area)
         return config

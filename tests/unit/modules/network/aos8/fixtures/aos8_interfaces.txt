@@ -1,0 +1,8 @@
+! Interface:
+interfaces port 1/1/5 alias "to spine 1"
+interfaces port 1/1/5 max-frame-size 9216
+interfaces port 1/1/5 autoneg disable
+interfaces port 1/1/27A alias "to_spine2"
+interfaces port 1/1/27A admin-state disable
+interfaces port 1/1/27A speed max 1000
+interfaces port 1/1/27A duplex half

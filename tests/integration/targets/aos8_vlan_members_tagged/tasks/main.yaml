@@ -1,0 +1,401 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - vlan 20-22 admin-state enable
+    - linkagg lacp agg 7 size 2 actor admin-key 7
+    - linkagg lacp agg 8 size 2 actor admin-key 8
+    - vlan 10 members port 1/1/1 tagged
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Tag a range of ports and a link aggregate in a range of VLANs
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+            vlan_id_range_end: 22
+            port_range_end: '7'
+          - vlan_id: 20
+            member_type: linkagg
+            agg_id: 7
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vlan 20-22 members port 1/1/5-7 tagged', 'vlan 20 members linkagg 7 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vlan 20 members port 1/1/5-7 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 21 members port 1/1/5-7 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 22 members port 1/1/5-7 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 20 members linkagg 7 tagged'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Tag a range of ports and a link aggregate in a range of VLANs (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+            vlan_id_range_end: 22
+            port_range_end: '7'
+          - vlan_id: 20
+            member_type: linkagg
+            agg_id: 7
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give existing members and new ones in the same list
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+            port_range_end: 1/1/8
+          - vlan_id: 20
+            member_type: linkagg
+            agg_id: 7
+            agg_id_range_end: 8
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vlan 20 members port 1/1/8 tagged', 'vlan 20 members linkagg 8 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vlan 20 members port 1/1/5-8 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 20 members linkagg 7-8 tagged'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give existing members and new ones in the same list (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+            port_range_end: 1/1/8
+          - vlan_id: 20
+            member_type: linkagg
+            agg_id: 7
+            agg_id_range_end: 8
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Tag a port in check mode
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 22
+            member_type: port
+            port: 1/1/9
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vlan 22 members port 1/1/9 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('1/1/9')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a port that is not valid
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 22
+            member_type: port
+            port: five
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('is not a valid port')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a link aggregate that does not exist
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 22
+            member_type: linkagg
+            agg_id: 99
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('linkagg 99')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Replace the tagged members of a VLAN
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 21
+            member_type: port
+            port: 1/1/6
+          - vlan_id: 21
+            member_type: port
+            port: 1/1/9
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no vlan 21 members port 1/1/5', 'no vlan 21 members port 1/1/7', 'vlan 21 members port 1/1/9 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vlan 20 members port 1/1/5-8 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 22 members port 1/1/5-7 tagged'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Replace the tagged members of a VLAN (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 21
+            member_type: port
+            port: 1/1/6
+          - vlan_id: 21
+            member_type: port
+            port: 1/1/9
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the tagged members from the switch
+      ale.aos8.aos8_vlan_members_tagged:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - '{''vlan_id'': 10, ''member_type'': ''port'', ''port'': ''1/1/1''} in result.gathered'
+          - '{''vlan_id'': 20, ''member_type'': ''port'', ''port'': ''1/1/5'', ''port_range_end'': ''8''} in result.gathered'
+          - '{''vlan_id'': 21, ''member_type'': ''port'', ''port'': ''1/1/6''} in result.gathered'
+          - '{''vlan_id'': 20, ''member_type'': ''linkagg'', ''agg_id'': 7, ''agg_id_range_end'': 8} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only two members (every other tagged member is removed)
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 10
+            member_type: port
+            port: 1/1/1
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no vlan 20 members port 1/1/6-8'' in result.commands'
+          - '''no vlan 20 members linkagg 7'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vlan 10 members port 1/1/1 tagged'' in cli.stdout_lines | map(''trim'')'
+          - '''vlan 20 members port 1/1/5 tagged'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vlan 21 members')
+          - cli.stdout is not search('vlan 22 members')
+          - cli.stdout is not search('linkagg')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only two members (every other tagged member is removed) (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 10
+            member_type: port
+            port: 1/1/1
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands for tagged members without connecting to the switch
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 100
+            member_type: port
+            port: 1/1/1
+            vlan_id_range_end: 110
+            port_range_end: '2'
+          - vlan_id: 100
+            member_type: linkagg
+            agg_id: 1
+            agg_id_range_end: 2
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vlan 100-110 members port 1/1/1-2 tagged', 'vlan 100 members linkagg 1 tagged', 'vlan 100 members linkagg 2 tagged']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_vlan_members_tagged:
+        running_config: |
+          vlan 20-22 admin-state enable
+          vlan 20 members port 1/1/5-6 tagged
+          vlan 20 members port 1/1/9 untagged
+          vlan 21 members linkagg 5 tagged
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''vlan_id'': 20, ''member_type'': ''port'', ''port'': ''1/1/5'', ''port_range_end'': ''6''}, {''vlan_id'': 21, ''member_type'': ''linkagg'', ''agg_id'': 5}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a tagged member
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no vlan 20 members port 1/1/5']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vlan 10 members port 1/1/1 tagged'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vlan 20 members')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a tagged member (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        config:
+          - vlan_id: 20
+            member_type: port
+            port: 1/1/5
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every tagged member
+      ale.aos8.aos8_vlan_members_tagged:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no vlan 10 members port 1/1/1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot vlan
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('members port')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every tagged member (run again: nothing changes)'
+      ale.aos8.aos8_vlan_members_tagged:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no vlan 20-22
+        - no linkagg lacp agg 7
+        - no linkagg lacp agg 8
+        - vlan 10 members port 1/1/1 tagged
+      changed_when: false
+      failed_when: false

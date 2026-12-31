@@ -1,0 +1,8 @@
+! OSPF:
+ip load ospf
+ip ospf admin-state enable
+
+! VRF:
+vrf create RED
+! OSPF:
+vrf RED ip ospf admin-state enable

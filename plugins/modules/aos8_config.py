@@ -26,7 +26,7 @@ version_added: 1.0.0
 author:
   - Mathias Guillemot (@mathias-gt)
 notes:
-  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
   - The AOS configuration has no sections, so this module has no C(parents) option.
   - After lines are sent, the configuration is also saved to flash when C(ansible_aos_write_memory_flash)

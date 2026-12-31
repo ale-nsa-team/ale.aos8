@@ -1,0 +1,553 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip access-list "DC-SUBNETS"
+    - no ip access-list "CAMPUS"
+    - no ipv6 access-list "DC-V6"
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create prefix lists in two VRFs
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.100.120.0/24
+                  - prefix: 10.100.130.0/24
+                    action: permit
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    action: permit
+                    le: 32
+          - vrf: RED
+            afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    aggregate: true
+                  - prefix: 10.9.0.0/16
+                    action: deny
+                    le: 32
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip access-list "DC-SUBNETS"', 'ip access-list "CAMPUS"', 'vrf RED ip access-list "DC-SUBNETS"', 'ip access-list "DC-SUBNETS" address 10.100.120.0/24 action permit redist-control
+            no-subnets', 'ip access-list "DC-SUBNETS" address 10.100.130.0/24 action permit redist-control no-subnets', 'ip access-list "CAMPUS" address 172.16.0.0/12 action permit redist-control all-subnets',
+            'vrf RED ip access-list "DC-SUBNETS" address 10.0.0.0/8 action permit redist-control aggregate', 'vrf RED ip access-list "DC-SUBNETS" address 10.9.0.0/16 action deny redist-control all-subnets']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip access-list "DC-SUBNETS" address 10.100.120.0/24 action permit redist-control no-subnets'' in cli.stdout_lines | map(''trim'')'
+          - '''ip access-list "CAMPUS" address 172.16.0.0/12 action permit redist-control all-subnets'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip access-list "DC-SUBNETS" address 10.0.0.0/8 action permit redist-control aggregate'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip access-list "DC-SUBNETS" address 10.9.0.0/16 action deny redist-control all-subnets'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create prefix lists in two VRFs (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.100.120.0/24
+                  - prefix: 10.100.130.0/24
+                    action: permit
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    action: permit
+                    le: 32
+          - vrf: RED
+            afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    aggregate: true
+                  - prefix: 10.9.0.0/16
+                    action: deny
+                    le: 32
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Add an IPv6 prefix list
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv6
+            prefix_lists:
+              - name: DC-V6
+                entries:
+                  - prefix: 2001:db8:120::/48
+                  - prefix: 2001:DB8:9::/48
+                    le: 128
+                    action: deny
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ipv6 access-list "DC-V6"', 'ipv6 access-list "DC-V6" address 2001:db8:120::/48 action permit redist-control no-subnets', 'ipv6 access-list "DC-V6" address 2001:db8:9::/48
+            action deny redist-control all-subnets']
+        fail_msg: '{{ result | to_json }}'
+    - name: 'Add an IPv6 prefix list (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv6
+            prefix_lists:
+              - name: DC-V6
+                entries:
+                  - prefix: 2001:db8:120::/48
+                  - prefix: 2001:DB8:9::/48
+                    le: 128
+                    action: deny
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the action of a prefix (its subnets stay selected)
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    action: deny
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip access-list "CAMPUS" address 172.16.0.0/12 action deny redist-control all-subnets']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip access-list "CAMPUS" address 172.16.0.0/12 action deny redist-control all-subnets'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the action of a prefix (its subnets stay selected) (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    action: deny
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Select only the exact route
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    aggregate: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip access-list "CAMPUS" address 172.16.0.0/12 action deny redist-control no-subnets']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip access-list "CAMPUS" address 172.16.0.0/12 action deny redist-control no-subnets'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Select only the exact route (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 172.16.0.0/12
+                    aggregate: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove a prefix list in check mode
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+        state: deleted
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip access-list "CAMPUS"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip access-list "CAMPUS"'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a length that AOS does not have
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    le: 24
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('le can only be 32')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give le and aggregate
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    le: 32
+                    aggregate: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('cannot have le and aggregate')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Refuse a prefix with aggregate
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    action: deny
+                    aggregate: true
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('aggregate needs permit')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Give a name that is too long
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: A23456789012345678901
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('more than 20 characters')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the prefix lists from the switch
+      ale.aos8.aos8_prefix_lists:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''vrf'': ''RED'', ''afi'': ''ipv4'', ''prefix_lists'': [{''name'': ''DC-SUBNETS'', ''entries'': [{''prefix'': ''10.0.0.0/8'', ''action'': ''permit'', ''aggregate'': True}, {''prefix'': ''10.9.0.0/16'',
+            ''action'': ''deny'', ''le'': 32}]}]} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Make a prefix list match the task exactly
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.100.120.0/24
+                  - prefix: 10.100.140.0/24
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip access-list "DC-SUBNETS" address 10.100.140.0/24 action permit redist-control no-subnets', 'no ip access-list "DC-SUBNETS" address 10.100.130.0/24']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip access-list "DC-SUBNETS" address 10.100.120.0/24 action permit redist-control no-subnets'' in cli.stdout_lines | map(''trim'')'
+          - '''ip access-list "DC-SUBNETS" address 10.100.140.0/24 action permit redist-control no-subnets'' in cli.stdout_lines | map(''trim'')'
+          - '''ip access-list "CAMPUS"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.100.130.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make a prefix list match the task exactly (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.100.120.0/24
+                  - prefix: 10.100.140.0/24
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only this prefix list, in every VRF
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - vrf: RED
+            afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    le: 32
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED ip access-list "DC-SUBNETS" address 10.0.0.0/8 action permit redist-control all-subnets'' in result.commands'
+          - '''vrf RED no ip access-list "DC-SUBNETS" address 10.9.0.0/16'' in result.commands'
+          - '''no ip access-list "DC-SUBNETS"'' in result.commands'
+          - '''no ip access-list "CAMPUS"'' in result.commands'
+          - '''no ipv6 access-list "DC-V6"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip access-list "DC-SUBNETS" address 10.0.0.0/8 action permit redist-control all-subnets'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('CAMPUS')
+          - cli.stdout is not search('10.9.0.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only this prefix list, in every VRF (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - vrf: RED
+            afi: ipv4
+            prefix_lists:
+              - name: DC-SUBNETS
+                entries:
+                  - prefix: 10.0.0.0/8
+                    le: 32
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - vrf: default
+            afi: ipv4
+            prefix_lists:
+              - name: DEFAULT
+                entries:
+                  - prefix: 0.0.0.0/0
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip access-list "DEFAULT"', 'ip access-list "DEFAULT" address 0.0.0.0/0 action permit redist-control no-subnets']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_prefix_lists:
+        running_config: |
+          vrf RED ip access-list "A"
+          vrf RED ip access-list "A" address 10.1.0.0/16 action deny redist-control all-subnets
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''vrf'': ''RED'', ''afi'': ''ipv4'', ''prefix_lists'': [{''name'': ''A'', ''entries'': [{''prefix'': ''10.1.0.0/16'', ''action'': ''deny'', ''le'': 32}]}]}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip access-list "CAMPUS"
+      ansible.netcommon.cli_command:
+        command: ip access-list "CAMPUS"
+      changed_when: false
+    - name: Remove a prefix list
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip access-list "CAMPUS"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip access-list "DC-SUBNETS"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('CAMPUS')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove a prefix list (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - afi: ipv4
+            prefix_lists:
+              - name: CAMPUS
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every prefix list of a VRF
+      ale.aos8.aos8_prefix_lists:
+        config:
+          - vrf: RED
+            afi: ipv4
+        state: deleted
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip access-list "DC-SUBNETS"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every prefix list
+      ale.aos8.aos8_prefix_lists:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip access-list "DC-SUBNETS"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('access-list')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every prefix list (run again: nothing changes)'
+      ale.aos8.aos8_prefix_lists:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip access-list "DC-SUBNETS"
+        - no ip access-list "CAMPUS"
+        - no ipv6 access-list "DC-V6"
+        - no vrf RED
+      changed_when: false
+      failed_when: false

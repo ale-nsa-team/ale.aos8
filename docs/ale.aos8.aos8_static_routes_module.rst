@@ -14,7 +14,7 @@ Version added: 1.0.0
 Synopsis
 --------
 
-- This module manages IPv4 static routes of the default VRF on Alcatel-Lucent Enterprise OmniSwitch devices running AOS 8.
+- This module manages IPv4 static routes, in any VRF, on Alcatel-Lucent Enterprise OmniSwitch devices running AOS 8.
 - The tag and name of an existing route cannot be changed in place. The module removes the route and creates it again when one of its attributes changes.
 
 Parameters
@@ -31,7 +31,7 @@ Parameters
    * - ``config``
      - list / elements=dict
      -
-     - A list with one entry holding the static routes of the default VRF.
+     - A list with one entry for each VRF.
    * - – ``routes``
      - list / elements=dict
      -
@@ -64,6 +64,10 @@ Parameters
      - int
      -
      - Tag of the route. Only for a route with ``config[].routes[].next_hops[].forward_router_address``.
+   * - – ``vrf``
+     - str
+     -
+     - Name of the VRF. The default VRF is used when it is left out. A VRF that is not in the task is never changed. With ``state=deleted``, a VRF without ``config[].routes`` loses every static route.
    * - ``running_config``
      - str
      -
@@ -71,12 +75,12 @@ Parameters
    * - ``state``
      - str
      - ``merged`` (default), ``replaced``, ``overridden``, ``deleted``, ``gathered``, ``rendered``, ``parsed``
-     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given entry match the task exactly. Attributes that are left out go back to their default value. ``overridden`` makes the whole resource match the task. Entries found on the switch that are not in the task are removed. ``deleted`` removes the given entries. Without ``config``, every entry of this resource is removed. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
+     - What the module does with the given configuration. ``merged`` adds the given configuration to the switch and changes only the attributes that are given. ``replaced`` makes each given entry match the task exactly. Attributes that are left out go back to their default value. ``overridden`` makes the VRFs of the task match it. Their entries that are not in the task are removed. ``deleted`` removes the given entries. Without ``config``, every route of the default VRF is removed. ``gathered`` reads the configuration from the switch and returns it as ``gathered``. Nothing is changed. ``rendered`` returns the commands for the given configuration as ``rendered``, without connecting to the switch. ``parsed`` converts the text given in ``running_config`` into structured data, returned as ``parsed``, without connecting to the switch.
 
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - After a change, the configuration is saved to flash with ``write memory flash-synchro``, unless ``ansible_aos_write_memory_flash`` is set to ``false``. Saving needs ``ansible_command_timeout`` to be 60 seconds or more.
 
@@ -175,6 +179,50 @@ Examples
     #           admin_distance: 1
     #           tag: 7
     #           description: valroute
+
+    - name: Create a static route in a VRF
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.1.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+              - dest: 172.31.4.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+                    tag: 9
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip static-route 172.31.1.0/24 gateway 10.60.0.254
+    # vrf RED ip static-route 172.31.4.0/24 gateway 10.60.0.254 tag 9
+
+    - name: Make the static routes of a VRF match the task (the default VRF does not change)
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+            routes:
+              - dest: 172.31.5.0/24
+                next_hops:
+                  - forward_router_address: 10.60.0.254
+        state: overridden
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED no ip static-route 172.31.4.0/24 gateway 10.60.0.254
+    # vrf RED ip static-route 172.31.5.0/24 gateway 10.60.0.254
+
+    - name: Remove every static route of a VRF
+      ale.aos8.aos8_static_routes:
+        config:
+          - vrf: RED
+        state: deleted
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED no ip static-route 172.31.5.0/24 gateway 10.60.0.254
 
     - name: Remove every next hop of a destination
       ale.aos8.aos8_static_routes:

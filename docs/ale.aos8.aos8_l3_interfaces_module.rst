@@ -36,10 +36,22 @@ Parameters
      - str
      -
      - IPv4 address of the interface. Required unless ``state=deleted``.
+   * - – ``admin_state``
+     - str
+     - ``enable``, ``disable``
+     - Administrative state. The default value is ``enable``. For an interface with ``config[].type=vlan``, it does not change when it is left out, in every state.
+   * - – ``anycast_gateway_address``
+     - str
+     -
+     - Address of the anycast gateway, for ``config[].type=service``. The VRF needs a MAC address for its anycast gateways, which ``ale.aos8.aos8_ip_anycast_gateway_mac`` sets.
+   * - – ``local_proxy_arp``
+     - bool
+     -
+     - Local proxy ARP. The default value is ``false``. For an interface with ``config[].type=vlan``, it does not change when it is left out, in every state.
    * - – ``mask``
      - str
      -
-     - Subnet mask in dotted decimal format, for example ``255.255.255.0``. Required for a VLAN interface.
+     - Subnet mask in dotted decimal format, for example ``255.255.255.0``. Required, except for a loopback.
    * - – ``name``
      - str / **required**
      -
@@ -47,11 +59,27 @@ Parameters
    * - – ``port_id``
      - str
      -
-     - ID of the VLAN the interface is bound to. Required for a VLAN interface.
+     - Number of the VLAN or of the service. A router port needs a VLAN too. Required, except for a loopback.
+   * - – ``rtr_port``
+     - dict
+     -
+     - The port of the router, with ``config[].type=rtr-port``.
+   * - – – ``linkagg``
+     - int
+     -
+     - Number of the link aggregate.
+   * - – – ``port``
+     - str
+     -
+     - Port, as in ``1/1/1``. Mutually exclusive with ``config[].rtr_port.linkagg``.
+   * - – – ``tag_mode``
+     - str
+     - ``untagged`` (default), ``tagged``
+     - Sends the frames with or without the tag of the VLAN.
    * - – ``type``
      - str
-     - ``vlan``
-     - Kind of device the interface is bound to. Only VLAN interfaces are supported.
+     - ``vlan``, ``service``, ``rtr-port``
+     - What the interface is bound to. ``vlan`` is the one used when it is left out. ``service`` is for the routing of an EVPN or SPB service, and ``rtr-port`` for a port that only routes.
    * - – ``vrf``
      - str
      -
@@ -68,7 +96,7 @@ Parameters
 Notes
 -----
 
-- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+- Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
 - This module works with connection ``ansible.netcommon.network_cli``.
 - After a change, the configuration is saved to flash with ``write memory flash-synchro``, unless ``ansible_aos_write_memory_flash`` is set to ``false``. Saving needs ``ansible_command_timeout`` to be 60 seconds or more.
 
@@ -200,6 +228,93 @@ Examples
     # Commands sent to the switch (other entries found on the switch are removed in the same way)
     # -------------------------------------------------------------------------------------------
     # no ip interface "int_10"
+
+    - name: Create an interface for a service with an anycast gateway, and a router port
+      ale.aos8.aos8_l3_interfaces:
+        config:
+          - name: irb1300
+            vrf: RED
+            address: 10.130.0.1
+            mask: 255.255.255.0
+            type: service
+            port_id: '1300'
+            anycast_gateway_address: 10.130.0.254
+          - name: up1
+            address: 10.140.0.1
+            mask: 255.255.255.0
+            type: rtr-port
+            port_id: '4081'
+            rtr_port:
+              port: 1/1/21
+              tag_mode: untagged
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip interface "irb1300" address 10.130.0.1 mask 255.255.255.0 service 1300
+    # vrf RED ip interface "irb1300" anycast-gateway-address 10.130.0.254
+    # ip interface "up1" address 10.140.0.1 mask 255.255.255.0 vlan 4081 rtr-port port 1/1/21 untagged
+
+    - name: Change the options of the interfaces
+      ale.aos8.aos8_l3_interfaces:
+        config:
+          - name: irb1300
+            vrf: RED
+            anycast_gateway_address: 10.130.0.253
+          - name: up1
+            admin_state: disable
+            local_proxy_arp: true
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED ip interface "irb1300" anycast-gateway-address 10.130.0.253
+    # ip interface "up1" admin-state disable
+    # ip interface "up1" local-proxy-arp
+
+    - name: Give the interfaces exactly (the options left out go back to their default value)
+      ale.aos8.aos8_l3_interfaces:
+        config:
+          - name: irb1300
+            vrf: RED
+            address: 10.130.0.1
+            mask: 255.255.255.0
+            type: service
+            port_id: '1300'
+          - name: up1
+            address: 10.140.0.1
+            mask: 255.255.255.0
+            type: rtr-port
+            port_id: '4081'
+            rtr_port:
+              port: 1/1/21
+              tag_mode: untagged
+        state: replaced
+
+    # Commands sent to the switch
+    # ---------------------------
+    # vrf RED no ip interface "irb1300" anycast-gateway-address
+    # ip interface "up1" admin-state enable
+    # ip interface "up1" no local-proxy-arp
+
+    - name: Bind a router port to a link aggregate (the interface is created again)
+      ale.aos8.aos8_l3_interfaces:
+        config:
+          - name: up1
+            address: 10.140.0.1
+            mask: 255.255.255.0
+            type: rtr-port
+            port_id: '4081'
+            rtr_port:
+              linkagg: 41
+              tag_mode: tagged
+            admin_state: enable
+        state: merged
+
+    # Commands sent to the switch
+    # ---------------------------
+    # no ip interface "up1"
+    # ip interface "up1" address 10.140.0.1 mask 255.255.255.0 vlan 4081 rtr-port linkagg 41 tagged
 
 Return values
 -------------

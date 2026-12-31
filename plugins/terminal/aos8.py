@@ -34,8 +34,8 @@ class TerminalModule(TerminalBase):
 
     terminal_stderr_re = [
         # every AOS error is reported on its own line as "ERROR: <reason>"
+        # a line that starts with "WARNING: " is not an error: AOS applied the command
         re.compile(rb"(?:^|[\r\n])ERROR: ", re.I),
-        re.compile(rb"WARNING: Vlan \d+ does not currently exi", re.I),
         re.compile(rb"Command authorization failed"),
         re.compile(rb"connection timed out", re.I),
     ]

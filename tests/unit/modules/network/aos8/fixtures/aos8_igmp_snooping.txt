@@ -1,0 +1,9 @@
+! IPMS:
+ip multicast admin-state enable
+ip multicast vlan 110 admin-state enable
+ip multicast vlan 110 querying enable
+ip multicast vlan 110 version 3
+ip multicast vlan 110 query-response-interval 55
+ip multicast vlan 111 querying disable
+ip multicast vlan 112 spoofing enable
+vrf RED ip multicast admin-state enable

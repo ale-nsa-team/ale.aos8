@@ -45,5 +45,9 @@ class TestAos8HostnameModule(TestAos8ResourceModule):
         result = self.run_module(state="rendered", config=dict(hostname="core-1"))
         self.assertEqual(result["rendered"], ['system name "core-1"'])
 
-    def test_deleted_is_not_supported(self):
-        self.run_module(failed=True, state="deleted")
+    def test_deleted(self):
+        self.run_module(changed=True, state="deleted", commands=['system name "(none)"'])
+
+    def test_deleted_already(self):
+        self._data = '! Chassis:\nsystem contact "someone"\n'
+        self.run_module(state="deleted", commands=[])

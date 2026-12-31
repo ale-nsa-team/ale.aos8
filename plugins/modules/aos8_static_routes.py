@@ -17,8 +17,8 @@ DOCUMENTATION = r"""
 module: aos8_static_routes
 short_description: Resource module to configure IPv4 static routes
 description:
-  - This module manages IPv4 static routes of the default VRF on Alcatel-Lucent Enterprise OmniSwitch
-    devices running AOS 8.
+  - This module manages IPv4 static routes, in any VRF, on Alcatel-Lucent Enterprise OmniSwitch devices
+    running AOS 8.
   - The tag and name of an existing route cannot be changed in place. The module removes the route and
     creates it again when one of its attributes changes.
 version_added: 1.0.0
@@ -26,17 +26,24 @@ author:
   - Maxime Descloux (@MaximeALE)
   - Mathias Guillemot (@mathias-gt)
 notes:
-  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01.
+  - Tested against Alcatel-Lucent Enterprise OmniSwitch AOS 8.11.162.R01 and 8.11.69.R02.
   - This module works with connection C(ansible.netcommon.network_cli).
   - After a change, the configuration is saved to flash with C(write memory flash-synchro), unless C(ansible_aos_write_memory_flash)
     is set to C(false). Saving needs C(ansible_command_timeout) to be 60 seconds or more.
 options:
   config:
     description:
-      - A list with one entry holding the static routes of the default VRF.
+      - A list with one entry for each VRF.
     type: list
     elements: dict
     suboptions:
+      vrf:
+        description:
+          - Name of the VRF. The default VRF is used when it is left out.
+          - A VRF that is not in the task is never changed. With O(state=deleted), a VRF without O(config[].routes)
+            loses every static route.
+        type: str
+        version_added: 1.2.0
       routes:
         description:
           - A list of static routes.
@@ -87,9 +94,9 @@ options:
         given.
       - C(replaced) makes each given entry match the task exactly. Attributes that are left out go back
         to their default value.
-      - C(overridden) makes the whole resource match the task. Entries found on the switch that are not
-        in the task are removed.
-      - C(deleted) removes the given entries. Without O(config), every entry of this resource is removed.
+      - C(overridden) makes the VRFs of the task match it. Their entries that are not in the task are
+        removed.
+      - C(deleted) removes the given entries. Without O(config), every route of the default VRF is removed.
       - C(gathered) reads the configuration from the switch and returns it as RV(gathered). Nothing is
         changed.
       - C(rendered) returns the commands for the given configuration as RV(rendered), without connecting
@@ -199,6 +206,50 @@ EXAMPLES = r"""
 #           admin_distance: 1
 #           tag: 7
 #           description: valroute
+
+- name: Create a static route in a VRF
+  ale.aos8.aos8_static_routes:
+    config:
+      - vrf: RED
+        routes:
+          - dest: 172.31.1.0/24
+            next_hops:
+              - forward_router_address: 10.60.0.254
+          - dest: 172.31.4.0/24
+            next_hops:
+              - forward_router_address: 10.60.0.254
+                tag: 9
+    state: merged
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED ip static-route 172.31.1.0/24 gateway 10.60.0.254
+# vrf RED ip static-route 172.31.4.0/24 gateway 10.60.0.254 tag 9
+
+- name: Make the static routes of a VRF match the task (the default VRF does not change)
+  ale.aos8.aos8_static_routes:
+    config:
+      - vrf: RED
+        routes:
+          - dest: 172.31.5.0/24
+            next_hops:
+              - forward_router_address: 10.60.0.254
+    state: overridden
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED no ip static-route 172.31.4.0/24 gateway 10.60.0.254
+# vrf RED ip static-route 172.31.5.0/24 gateway 10.60.0.254
+
+- name: Remove every static route of a VRF
+  ale.aos8.aos8_static_routes:
+    config:
+      - vrf: RED
+    state: deleted
+
+# Commands sent to the switch
+# ---------------------------
+# vrf RED no ip static-route 172.31.5.0/24 gateway 10.60.0.254
 
 - name: Remove every next hop of a destination
   ale.aos8.aos8_static_routes:

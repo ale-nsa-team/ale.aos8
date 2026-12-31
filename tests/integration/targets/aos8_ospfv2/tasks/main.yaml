@@ -5,6 +5,8 @@
     command: '{{ item }}'
   loop:
     - vrf default
+    # AOS cannot remove a router ID: the test gives it a known value
+    - ip router router-id 10.255.1.7
     - ip ospf admin-state disable
     - no ip ospf interface "int_10"
     - no ip ospf area 0.0.0.0
@@ -125,7 +127,7 @@
       ansible.builtin.assert:
         that:
           - result is not changed
-          - 'result.gathered == {''admin_state'': ''enable'', ''areas'': [{''area_id'': ''0.0.0.1'', ''interfaces'': [{''interface'': ''int_10'', ''admin_state'': ''enable''}]}]}'
+          - 'result.gathered == {''admin_state'': ''enable'', ''router_id'': ''10.255.1.7'', ''areas'': [{''area_id'': ''0.0.0.1'', ''interfaces'': [{''interface'': ''int_10'', ''admin_state'': ''enable''}]}]}'
         fail_msg: '{{ result | to_json }}'
     - name: Disable OSPF and keep only area 0.0.0.1, without interfaces
       ale.aos8.aos8_ospfv2:
@@ -214,5 +216,885 @@
         command: '{{ item }}'
       loop:
         - vrf default
+      changed_when: false
+      failed_when: false
+- name: Prepare the switch for the timers, the area types and a VRF
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - ip ospf admin-state disable
+    - ip ospf bfd-state disable
+    - ip ospf spf-timer delay 5 hold 10
+    - no ip ospf area 0.0.0.3
+    - no ip ospf area 0.0.0.0
+    - no vrf RED
+    - no vlan 33
+    - vrf create RED
+    - vrf default
+    - vlan 33 admin-state enable
+    - vrf RED ip interface "red33" address 10.33.0.1 mask 255.255.255.0 vlan 33
+    - ip load ospf
+    - vrf RED ip load ospf
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the cases with the timers, the area types and a VRF
+  block:
+    - name: Configure OSPF with its timers, an NSSA area and BFD, and OSPF in a VRF
+      ale.aos8.aos8_ospfv2:
+        config:
+          admin_state: enable
+          bfd: true
+          timers:
+            spf:
+              delay: 1
+              hold: 4
+          areas:
+            - area_id: 0.0.0.0
+            - area_id: 0.0.0.3
+              type: nssa
+              summary: disable
+          vrfs:
+            - vrf: RED
+              admin_state: enable
+              areas:
+                - area_id: '0'
+                  interfaces:
+                    - interface: red33
+                      admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.0', 'ip ospf area 0.0.0.3', 'ip ospf area 0.0.0.3 type nssa', 'ip ospf area 0.0.0.3 summary disable', 'vrf RED ip ospf area 0.0.0.0', 'vrf RED ip ospf
+            interface "red33"', 'vrf RED ip ospf interface "red33" area 0.0.0.0', 'vrf RED ip ospf interface "red33" admin-state enable', 'ip ospf spf-timer delay 1 hold 4', 'ip ospf bfd-state enable',
+            'ip ospf admin-state enable', 'vrf RED ip ospf admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer hold 4'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.3 type nssa'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.3 summary disable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf interface "red33" area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Configure OSPF with its timers, an NSSA area and BFD, and OSPF in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          admin_state: enable
+          bfd: true
+          timers:
+            spf:
+              delay: 1
+              hold: 4
+          areas:
+            - area_id: 0.0.0.0
+            - area_id: 0.0.0.3
+              type: nssa
+              summary: disable
+          vrfs:
+            - vrf: RED
+              admin_state: enable
+              areas:
+                - area_id: '0'
+                  interfaces:
+                    - interface: red33
+                      admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change one area and one timer
+      ale.aos8.aos8_ospfv2:
+        config:
+          timers:
+            spf:
+              delay: 2
+          areas:
+            - area_id: 0.0.0.3
+              summary: enable
+          vrfs:
+            - vrf: RED
+              bfd: true
+              timers:
+                spf:
+                  delay: 3
+                  hold: 6
+              areas:
+                - area_id: 0.0.0.4
+                  type: stub
+                  summary: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.3 summary enable', 'vrf RED ip ospf area 0.0.0.4', 'vrf RED ip ospf area 0.0.0.4 type stub', 'vrf RED ip ospf area 0.0.0.4 summary disable', 'ip ospf
+            spf-timer delay 2', 'vrf RED ip ospf spf-timer delay 3 hold 6', 'vrf RED ip ospf bfd-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 2'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer hold 4'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf area 0.0.0.4 type stub'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf bfd-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change one area and one timer (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          timers:
+            spf:
+              delay: 2
+          areas:
+            - area_id: 0.0.0.3
+              summary: enable
+          vrfs:
+            - vrf: RED
+              bfd: true
+              timers:
+                spf:
+                  delay: 3
+                  hold: 6
+              areas:
+                - area_id: 0.0.0.4
+                  type: stub
+                  summary: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Make OSPF in a VRF match the task (the default VRF, the timers and BFD do not change)
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+              admin_state: disable
+              areas:
+                - area_id: 0.0.0.0
+                  interfaces:
+                    - interface: red33
+                      admin_state: disable
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf spf-timer delay 2'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf spf-timer delay 3'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf area 0.0.0.3 type nssa'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Make OSPF in a VRF match the task (the default VRF, the timers and BFD do not change) (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+              admin_state: disable
+              areas:
+                - area_id: 0.0.0.0
+                  interfaces:
+                    - interface: red33
+                      admin_state: disable
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Do the same with overridden (the default VRF does not change)
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+              admin_state: disable
+              areas:
+                - area_id: 0.0.0.0
+                  interfaces:
+                    - interface: red33
+                      admin_state: disable
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.3 type nssa'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf spf-timer delay 2'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Put areas and options back to their default value
+      ale.aos8.aos8_ospfv2:
+        config:
+          bfd: false
+          timers:
+            spf:
+              delay: 5
+              hold: 10
+          areas:
+            - area_id: 0.0.0.3
+              type: normal
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.3 type normal', 'ip ospf spf-timer delay 5 hold 10', 'ip ospf bfd-state disable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.3'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put areas and options back to their default value (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          bfd: false
+          timers:
+            spf:
+              delay: 5
+              hold: 10
+          areas:
+            - area_id: 0.0.0.3
+              type: normal
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the OSPF configuration of a VRF
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf area 0.0.0.3'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the OSPF configuration of a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Check that the VRF has no OSPF configuration left
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('vrf RED ip ospf (area|interface)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - ip route-map "R1" sequence-number 10 action permit
+      ansible.netcommon.cli_command:
+        command: ip route-map "R1" sequence-number 10 action permit
+      changed_when: false
+    - name: Prepare the case - vrf RED ip route-map "R1" sequence-number 10 action permit
+      ansible.netcommon.cli_command:
+        command: vrf RED ip route-map "R1" sequence-number 10 action permit
+      changed_when: false
+    - name: Set the router IDs
+      ale.aos8.aos8_ospfv2:
+        config:
+          router_id: 10.255.1.8
+          vrfs:
+            - vrf: RED
+              router_id: 10.255.1.9
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip router router-id 10.255.1.8', 'vrf RED ip router router-id 10.255.1.9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip router router-id 10.255.1.8'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip router router-id 10.255.1.9'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the router IDs (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          router_id: 10.255.1.8
+          vrfs:
+            - vrf: RED
+              router_id: 10.255.1.9
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave the router ID out of a task (it stays)
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip router router-id 10.255.1.9'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a router ID that is not an address
+      ale.aos8.aos8_ospfv2:
+        config:
+          router_id: 0.0.0.0
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('not an IPv4 address')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Announce the static routes, and the routes that a VRF imports
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: static
+              route_map: R1
+              admin_state: enable
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: import
+                  admin_state: enable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip redist static into ospf route-map "R1" admin-state enable', 'vrf RED ip redist import into ospf all-routes admin-state enable']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip redist static into ospf route-map "R1" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip redist import into ospf all-routes admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce the static routes, and the routes that a VRF imports (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: static
+              route_map: R1
+              admin_state: enable
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: import
+                  admin_state: enable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use every protocol
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: local
+              admin_state: disable
+            - protocol: static
+              admin_state: disable
+            - protocol: rip
+              admin_state: disable
+            - protocol: isis
+              admin_state: disable
+            - protocol: bgp
+              admin_state: disable
+            - protocol: spb-mgmt
+              admin_state: disable
+            - protocol: import
+              admin_state: disable
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: local
+                  route_map: R1
+                - protocol: static
+                  route_map: R1
+                - protocol: rip
+                  route_map: R1
+                - protocol: isis
+                  route_map: R1
+                - protocol: bgp
+                  route_map: R1
+                - protocol: import
+                  route_map: R1
+                - protocol: spb-mgmt
+                  route_map: R1
+                  admin_state: disable
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''ip redist bgp into ospf all-routes admin-state disable'' in result.commands'
+          - '''vrf RED ip redist local into ospf route-map "R1" admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip redist local into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist static into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist rip into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist isis into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist bgp into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist spb-mgmt into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist import into ospf all-routes admin-state disable'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip redist spb-mgmt into ospf route-map "R1" admin-state disable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Use every protocol (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: local
+              admin_state: disable
+            - protocol: static
+              admin_state: disable
+            - protocol: rip
+              admin_state: disable
+            - protocol: isis
+              admin_state: disable
+            - protocol: bgp
+              admin_state: disable
+            - protocol: spb-mgmt
+              admin_state: disable
+            - protocol: import
+              admin_state: disable
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: local
+                  route_map: R1
+                - protocol: static
+                  route_map: R1
+                - protocol: rip
+                  route_map: R1
+                - protocol: isis
+                  route_map: R1
+                - protocol: bgp
+                  route_map: R1
+                - protocol: import
+                  route_map: R1
+                - protocol: spb-mgmt
+                  route_map: R1
+                  admin_state: disable
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the redistribution of every route (AOS also removes the route maps of the protocol, the module puts them back)
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: import
+                  route_map: R1
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''vrf RED no ip redist import into ospf all-routes'' in result.commands'
+          - '''vrf RED ip redist import into ospf route-map "R1" admin-state enable'' in result.commands'
+          - '''vrf RED no ip redist local into ospf route-map "R1"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip redist import into ospf route-map "R1" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip redist static into ospf route-map "R1" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('vrf RED ip redist import into ospf all-routes')
+          - cli.stdout is not search('vrf RED ip redist (local|static|rip|isis|bgp|spb)')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the redistribution of every route (AOS also removes the route maps of the protocol, the module puts them back) (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+              redistribute:
+                - protocol: import
+                  route_map: R1
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Leave the redistribution out of a task (it stays)
+      ale.aos8.aos8_ospfv2:
+        config:
+          vrfs:
+            - vrf: RED
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip redist import into ospf route-map "R1" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Remove one redistribution
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: static
+              route_map: R1
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip redist static into ospf route-map "R1"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('(?m)^ip redist static into ospf route-map')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove one redistribution (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute:
+            - protocol: static
+              route_map: R1
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Announce no route of another protocol
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute: []
+          vrfs:
+            - vrf: RED
+              redistribute: []
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip redist static into ospf all-routes'' in result.commands'
+          - '''vrf RED no ip redist import into ospf route-map "R1"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip redist')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Announce no route of another protocol (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          redistribute: []
+          vrfs:
+            - vrf: RED
+              redistribute: []
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the default metric of a stub area
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.7
+              type: stub
+              summary: disable
+              default_metric: false
+          vrfs:
+            - vrf: RED
+              areas:
+                - area_id: 0.0.0.8
+                  type: nssa
+                  default_metric: false
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.7', 'ip ospf area 0.0.0.7 type stub', 'ip ospf area 0.0.0.7 summary disable', 'no ip ospf area 0.0.0.7 default-metric 0', 'vrf RED ip ospf area 0.0.0.8',
+            'vrf RED ip ospf area 0.0.0.8 type nssa', 'vrf RED no ip ospf area 0.0.0.8 default-metric 0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''no ip ospf area 0.0.0.7 default-metric 0'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('area 0.0.0.8 default-metric')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the default metric of a stub area (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.7
+              type: stub
+              summary: disable
+              default_metric: false
+          vrfs:
+            - vrf: RED
+              areas:
+                - area_id: 0.0.0.8
+                  type: nssa
+                  default_metric: false
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Put the default metric back
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.7
+              default_metric: true
+          vrfs:
+            - vrf: RED
+              areas:
+                - area_id: 0.0.0.8
+                  default_metric: true
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf area 0.0.0.7 default-metric 0', 'vrf RED ip ospf area 0.0.0.8 default-metric 0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip ospf area 0.0.0.8 default-metric 0'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('no ip ospf area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Put the default metric back (run again: nothing changes)'
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.7
+              default_metric: true
+          vrfs:
+            - vrf: RED
+              areas:
+                - area_id: 0.0.0.8
+                  default_metric: true
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove the default metric of a normal area
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.6
+              default_metric: false
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('only possible in a stub or nssa area')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('0.0.0.6')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Show the commands for a VRF without connecting to the switch
+      ale.aos8.aos8_ospfv2:
+        config:
+          areas:
+            - area_id: 0.0.0.9
+              type: stub
+          vrfs:
+            - vrf: BLUE
+              areas:
+                - area_id: '1'
+                  type: nssa
+                  summary: enable
+                - area_id: '2'
+                  type: normal
+        state: rendered
+      register: result
+    - name: Check the rendered commands
+      ansible.builtin.assert:
+        that:
+          - result.rendered == ['ip load ospf', 'vrf BLUE ip load ospf', 'ip ospf area 0.0.0.9', 'ip ospf area 0.0.0.9 type stub', 'vrf BLUE ip ospf area 0.0.0.1', 'vrf BLUE ip ospf area 0.0.0.1 type nssa', 'vrf BLUE ip ospf area 0.0.0.2']
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip redist static into ospf all-routes
+        - no ip route-map "R1"
+        - no ip ospf area 0.0.0.7
+        - ip ospf admin-state disable
+        - ip ospf bfd-state disable
+        - ip ospf spf-timer delay 5 hold 10
+        - no ip ospf area 0.0.0.3
+        - no ip ospf area 0.0.0.0
+        - no vrf RED
+        - no vlan 33
       changed_when: false
       failed_when: false

@@ -28,6 +28,8 @@ def test_errors_reported_by_the_switch_are_detected():
 def test_normal_output_is_not_an_error():
     assert not is_error(b"vlan    type   admin   oper\r\n1      std       Ena     Ena\r\nval-os1-> ")
     assert not is_error(b"WARNING: Gateway is unreachable, route marked inactive.\r\nval-os1-> ")
+    # AOS applies the command and warns
+    assert not is_error(b"WARNING: Vlan 4090 does not currently exist\r\nval-os1-> ")
     # the word ERROR inside a line (for example in a log) is not a command error
     assert not is_error(b"2026 Nov 13 swlogd ChassisSupervisor ERROR: fan 1\r\nval-os1-> ")
 

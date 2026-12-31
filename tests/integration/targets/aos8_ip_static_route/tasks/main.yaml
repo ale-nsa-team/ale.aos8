@@ -1,0 +1,474 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vlan 31 admin-state enable
+    - vrf RED ip interface "if31" address 10.10.31.1 mask 255.255.255.0 vlan 31
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Create static routes with each type of next hop
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+            metric: 5
+            tag: 10
+            name: Site two
+          - destination: 10.80.3.0/24
+            null_route: true
+          - destination: 10.80.4.0/24
+            interface: int_10
+          - destination: 10.80.5.0/24
+            follows: 10.90.0.1
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1', 'ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric 5 tag 10 name "Site two"', 'ip static-route 10.80.3.0/24
+            gateway null metric 1', 'ip static-route 10.80.4.0/24 interface int_10 metric 1', 'ip static-route 10.80.5.0/24 follows 10.90.0.1 metric 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric 5 tag 10 name "Site two"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.3.0/24 gateway 0.0.0.0 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.4.0/24 interface int_10 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.5.0/24 follows 10.90.0.1 metric 1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create static routes with each type of next hop (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+            metric: 5
+            tag: 10
+            name: Site two
+          - destination: 10.80.3.0/24
+            null_route: true
+          - destination: 10.80.4.0/24
+            interface: int_10
+          - destination: 10.80.5.0/24
+            follows: 10.90.0.1
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a static route in a VRF
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.81.0.0/24
+            vrf_name: RED
+            gateway: 10.10.31.254
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip static-route 10.81.0.0/24 gateway 10.10.31.254 metric 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip static-route 10.81.0.0/24 gateway 10.10.31.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Create a static route in a VRF (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.81.0.0/24
+            vrf_name: RED
+            gateway: 10.10.31.254
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Change the metric and the name of a route
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+            metric: 7
+            name: Site 2
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric 7 tag 10 name "Site 2"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric 7 tag 10 name "Site 2"'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Change the metric and the name of a route (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+            metric: 7
+            name: Site 2
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an existing route, in another notation, and a second next hop
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0 255.255.255.0
+            default: true
+            gateway: 10.10.10.254
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.253
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip static-route 10.80.1.0/24 gateway 10.10.10.253 metric 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.253 metric 1'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an existing route, in another notation, and a second next hop (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0 255.255.255.0
+            default: true
+            gateway: 10.10.10.254
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.253
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Create a route in check mode
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.9.0/24
+            gateway: 10.10.10.254
+        state: merged
+      register: result
+      check_mode: true
+    - name: Check the commands that would be sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip static-route 10.80.9.0/24 gateway 10.10.10.254 metric 1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('10.80.9.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a route without a next hop
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.9.0/24
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('give one of gateway')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('10.80.9.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Give a gateway that is not valid
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.9.0/24
+            gateway: 10.10.10.300
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('10.80.9.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Replace the routes to a destination (the other next hop, the tag and the name are removed)
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip static-route 10.80.1.0/24 gateway 10.10.10.253', 'no ip static-route 10.80.2.0/24 gateway 10.10.10.254', 'ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric
+            1']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.2.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.10.10.253')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Replace the routes to a destination (the other next hop, the tag and the name are removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.2.0/24
+            gateway: 10.10.10.254
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the static routes from the switch
+      ale.aos8.aos8_ip_static_route:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 6
+          - '{''destination'': ''10.80.1.0/24'', ''null_route'': False, ''metric'': 1, ''gateway'': ''10.10.10.254''} in result.gathered'
+          - '{''destination'': ''10.80.3.0/24'', ''null_route'': True, ''metric'': 1} in result.gathered'
+          - '{''destination'': ''10.80.4.0/24'', ''null_route'': False, ''metric'': 1, ''interface'': ''int_10''} in result.gathered'
+          - '{''destination'': ''10.80.5.0/24'', ''null_route'': False, ''metric'': 1, ''follows'': ''10.90.0.1''} in result.gathered'
+          - '{''destination'': ''10.81.0.0/24'', ''null_route'': False, ''metric'': 1, ''vrf_name'': ''RED'', ''gateway'': ''10.10.31.254''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Keep only two routes (every other IPv4 static route is removed)
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.3.0/24
+            null_route: true
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip static-route 10.80.4.0/24 interface int_10'' in result.commands'
+          - '''vrf RED no ip static-route 10.81.0.0/24 gateway 10.10.31.254'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - '''ip static-route 10.80.3.0/24 gateway 0.0.0.0 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.80.2.0')
+          - cli.stdout is not search('10.80.4.0')
+          - cli.stdout is not search('10.80.5.0')
+          - cli.stdout is not search('10.81.0.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep only two routes (every other IPv4 static route is removed) (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.1.0/24
+            gateway: 10.10.10.254
+          - destination: 10.80.3.0/24
+            null_route: true
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the command for a route without connecting to the switch
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 0.0.0.0/0
+            gateway: 192.168.1.1
+            name: Default
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['ip static-route 0.0.0.0/0 gateway 192.168.1.1 metric 1 name "Default"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_static_route:
+        running_config: |
+          ip static-route 10.51.0.0/24 gateway 10.20.0.9 metric 1 tag 10 name "R One"
+          ip static-route 10.52.0.0/24 gateway 0.0.0.0 metric 1
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''destination'': ''10.51.0.0/24'', ''null_route'': False, ''gateway'': ''10.20.0.9'', ''name'': ''R One'', ''metric'': 1, ''tag'': 10}, {''destination'': ''10.52.0.0/24'',
+            ''null_route'': True, ''metric'': 1}]'
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every route to a destination
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.3.0/24
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['no ip static-route 10.80.3.0/24 gateway null']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip static-route 10.80.1.0/24 gateway 10.10.10.254 metric 1'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('10.80.3.0')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every route to a destination (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        config:
+          - destination: 10.80.3.0/24
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Remove every IPv4 static route
+      ale.aos8.aos8_ip_static_route:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip static-route 10.80.1.0/24 gateway 10.10.10.254'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ip-routing
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('ip static-route')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove every IPv4 static route (run again: nothing changes)'
+      ale.aos8.aos8_ip_static_route:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no vrf RED
+        - no vlan 31
+        - no ip static-route 10.80.1.0/24 gateway 10.10.10.254
+        - no ip static-route 10.80.1.0/24 gateway 10.10.10.253
+        - no ip static-route 10.80.2.0/24 gateway 10.10.10.254
+        - no ip static-route 10.80.3.0/24 gateway null
+        - no ip static-route 10.80.4.0/24 interface int_10
+        - no ip static-route 10.80.5.0/24 follows 10.90.0.1
+        - no ip static-route 10.80.9.0/24 gateway 10.10.10.254
+      changed_when: false
+      failed_when: false

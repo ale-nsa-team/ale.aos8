@@ -3,77 +3,502 @@ requires_ansible: ">=2.16.0"
 
 action_groups:
   aos8:
+    - aos8_bfd_global
+    - aos8_bfd_interfaces
     - aos8_bgp
+    - aos8_bgp_address_family
+    - aos8_bgp_global
     - aos8_command
     - aos8_config
+    - aos8_config_backup
+    - aos8_evpn_global
     - aos8_facts
     - aos8_hostname
+    - aos8_igmp_snooping
+    - aos8_image_info
+    - aos8_interfaces
+    - aos8_ip_anycast_gateway_mac
+    - aos8_ip_bfd_admin_state
+    - aos8_ip_bfd_echo_interval
+    - aos8_ip_bfd_interface
+    - aos8_ip_bfd_interface_admin_state
+    - aos8_ip_bfd_receive
+    - aos8_ip_bfd_transmit
+    - aos8_ip_bgp_address_family_evpn
+    - aos8_ip_bgp_admin_state
+    - aos8_ip_bgp_autonomous_system
+    - aos8_ip_bgp_bfd_state
+    - aos8_ip_bgp_client_to_client_reflection
+    - aos8_ip_bgp_cluster_id
+    - aos8_ip_bgp_evpn_fabric_autonomous_system
+    - aos8_ip_bgp_neighbor
+    - aos8_ip_bgp_neighbor_activate_evpn
+    - aos8_ip_bgp_neighbor_admin_state
+    - aos8_ip_bgp_neighbor_bfd_state
+    - aos8_ip_bgp_neighbor_ebgp_multihop
+    - aos8_ip_bgp_neighbor_evpn_nbr_type_fabric
+    - aos8_ip_bgp_neighbor_remote_as
+    - aos8_ip_bgp_neighbor_route_reflector_client
+    - aos8_ip_bgp_neighbor_ttl_security
+    - aos8_ip_bgp_neighbor_update_source
+    - aos8_ip_export
+    - aos8_ip_import
+    - aos8_ip_interface
+    - aos8_ip_interface_anycast_gateway_address
+    - aos8_ip_interface_rtr_port
+    - aos8_ip_load_bgp
+    - aos8_ip_load_ospf
+    - aos8_ip_ospf_admin_state
+    - aos8_ip_ospf_area
+    - aos8_ip_ospf_bfd_state
+    - aos8_ip_ospf_interface
+    - aos8_ip_ospf_interface_admin_state
+    - aos8_ip_ospf_interface_area
+    - aos8_ip_ospf_interface_bfd_state
+    - aos8_ip_ospf_interface_type
+    - aos8_ip_ospf_spf_timer
+    - aos8_ip_pim_interface
+    - aos8_ip_router_router_id
+    - aos8_ip_static_route
     - aos8_l2_interfaces
     - aos8_l3_interfaces
+    - aos8_lacp_interfaces
+    - aos8_lag_interfaces
+    - aos8_linkagg_lacp_agg_actor_admin_key
+    - aos8_linkagg_lacp_agg_actor_system_id
+    - aos8_linkagg_lacp_agg_size
+    - aos8_linkagg_lacp_port_actor_admin_key
+    - aos8_linkagg_lacp_port_actor_system_id
+    - aos8_linkagg_static_agg_size
+    - aos8_linkagg_static_port_agg
+    - aos8_lldp_global
+    - aos8_lldp_neighbors
+    - aos8_logging_global
     - aos8_ntp
+    - aos8_ospf_interfaces
     - aos8_ospfv2
+    - aos8_prefix_lists
     - aos8_radius_servers
+    - aos8_route_maps
+    - aos8_service_access
+    - aos8_service_bgp_evpn
+    - aos8_service_bgp_evpn_node_type
+    - aos8_service_bgp_evpn_route_target
+    - aos8_service_bgp_evpn_site_id_pod_id
+    - aos8_service_igmp_mld_proxy
+    - aos8_service_redist_source_vrf
+    - aos8_service_sap
+    - aos8_service_spb
+    - aos8_service_vpls
+    - aos8_service_vxlan
+    - aos8_spb_global
+    - aos8_spb_interfaces
+    - aos8_spb_ipvpn
     - aos8_static_routes
     - aos8_switch_security
     - aos8_trap_managers
+    - aos8_vlan_members_tagged
     - aos8_vlans
+    - aos8_vrf
+    - aos8_vrf_address_family
+    - aos8_vrrp_interfaces
 
 plugin_routing:
   action:
+    bfd_global:
+      redirect: ale.aos8.aos8_bfd_global
+    bfd_interfaces:
+      redirect: ale.aos8.aos8_bfd_interfaces
     bgp:
       redirect: ale.aos8.aos8_bgp
+    bgp_address_family:
+      redirect: ale.aos8.aos8_bgp_address_family
+    bgp_global:
+      redirect: ale.aos8.aos8_bgp_global
     command:
       redirect: ale.aos8.aos8_command
     config:
       redirect: ale.aos8.aos8_config
+    config_backup:
+      redirect: ale.aos8.aos8_config_backup
+    evpn_global:
+      redirect: ale.aos8.aos8_evpn_global
     facts:
       redirect: ale.aos8.aos8_facts
     hostname:
       redirect: ale.aos8.aos8_hostname
+    igmp_snooping:
+      redirect: ale.aos8.aos8_igmp_snooping
+    image_info:
+      redirect: ale.aos8.aos8_image_info
+    interfaces:
+      redirect: ale.aos8.aos8_interfaces
+    ip_anycast_gateway_mac:
+      redirect: ale.aos8.aos8_ip_anycast_gateway_mac
+    ip_bfd_admin_state:
+      redirect: ale.aos8.aos8_ip_bfd_admin_state
+    ip_bfd_echo_interval:
+      redirect: ale.aos8.aos8_ip_bfd_echo_interval
+    ip_bfd_interface:
+      redirect: ale.aos8.aos8_ip_bfd_interface
+    ip_bfd_interface_admin_state:
+      redirect: ale.aos8.aos8_ip_bfd_interface_admin_state
+    ip_bfd_receive:
+      redirect: ale.aos8.aos8_ip_bfd_receive
+    ip_bfd_transmit:
+      redirect: ale.aos8.aos8_ip_bfd_transmit
+    ip_bgp_address_family_evpn:
+      redirect: ale.aos8.aos8_ip_bgp_address_family_evpn
+    ip_bgp_admin_state:
+      redirect: ale.aos8.aos8_ip_bgp_admin_state
+    ip_bgp_autonomous_system:
+      redirect: ale.aos8.aos8_ip_bgp_autonomous_system
+    ip_bgp_bfd_state:
+      redirect: ale.aos8.aos8_ip_bgp_bfd_state
+    ip_bgp_client_to_client_reflection:
+      redirect: ale.aos8.aos8_ip_bgp_client_to_client_reflection
+    ip_bgp_cluster_id:
+      redirect: ale.aos8.aos8_ip_bgp_cluster_id
+    ip_bgp_evpn_fabric_autonomous_system:
+      redirect: ale.aos8.aos8_ip_bgp_evpn_fabric_autonomous_system
+    ip_bgp_neighbor:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor
+    ip_bgp_neighbor_activate_evpn:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_activate_evpn
+    ip_bgp_neighbor_admin_state:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_admin_state
+    ip_bgp_neighbor_bfd_state:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_bfd_state
+    ip_bgp_neighbor_ebgp_multihop:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_ebgp_multihop
+    ip_bgp_neighbor_evpn_nbr_type_fabric:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_evpn_nbr_type_fabric
+    ip_bgp_neighbor_remote_as:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_remote_as
+    ip_bgp_neighbor_route_reflector_client:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_route_reflector_client
+    ip_bgp_neighbor_ttl_security:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_ttl_security
+    ip_bgp_neighbor_update_source:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_update_source
+    ip_export:
+      redirect: ale.aos8.aos8_ip_export
+    ip_import:
+      redirect: ale.aos8.aos8_ip_import
+    ip_interface:
+      redirect: ale.aos8.aos8_ip_interface
+    ip_interface_anycast_gateway_address:
+      redirect: ale.aos8.aos8_ip_interface_anycast_gateway_address
+    ip_interface_rtr_port:
+      redirect: ale.aos8.aos8_ip_interface_rtr_port
+    ip_load_bgp:
+      redirect: ale.aos8.aos8_ip_load_bgp
+    ip_load_ospf:
+      redirect: ale.aos8.aos8_ip_load_ospf
+    ip_ospf_admin_state:
+      redirect: ale.aos8.aos8_ip_ospf_admin_state
+    ip_ospf_area:
+      redirect: ale.aos8.aos8_ip_ospf_area
+    ip_ospf_bfd_state:
+      redirect: ale.aos8.aos8_ip_ospf_bfd_state
+    ip_ospf_interface:
+      redirect: ale.aos8.aos8_ip_ospf_interface
+    ip_ospf_interface_admin_state:
+      redirect: ale.aos8.aos8_ip_ospf_interface_admin_state
+    ip_ospf_interface_area:
+      redirect: ale.aos8.aos8_ip_ospf_interface_area
+    ip_ospf_interface_bfd_state:
+      redirect: ale.aos8.aos8_ip_ospf_interface_bfd_state
+    ip_ospf_interface_type:
+      redirect: ale.aos8.aos8_ip_ospf_interface_type
+    ip_ospf_spf_timer:
+      redirect: ale.aos8.aos8_ip_ospf_spf_timer
+    ip_pim_interface:
+      redirect: ale.aos8.aos8_ip_pim_interface
+    ip_router_router_id:
+      redirect: ale.aos8.aos8_ip_router_router_id
+    ip_static_route:
+      redirect: ale.aos8.aos8_ip_static_route
     l2_interfaces:
       redirect: ale.aos8.aos8_l2_interfaces
     l3_interfaces:
       redirect: ale.aos8.aos8_l3_interfaces
+    lacp_interfaces:
+      redirect: ale.aos8.aos8_lacp_interfaces
+    lag_interfaces:
+      redirect: ale.aos8.aos8_lag_interfaces
+    linkagg_lacp_agg_actor_admin_key:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_actor_admin_key
+    linkagg_lacp_agg_actor_system_id:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_actor_system_id
+    linkagg_lacp_agg_size:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_size
+    linkagg_lacp_port_actor_admin_key:
+      redirect: ale.aos8.aos8_linkagg_lacp_port_actor_admin_key
+    linkagg_lacp_port_actor_system_id:
+      redirect: ale.aos8.aos8_linkagg_lacp_port_actor_system_id
+    linkagg_static_agg_size:
+      redirect: ale.aos8.aos8_linkagg_static_agg_size
+    linkagg_static_port_agg:
+      redirect: ale.aos8.aos8_linkagg_static_port_agg
+    lldp_global:
+      redirect: ale.aos8.aos8_lldp_global
+    lldp_neighbors:
+      redirect: ale.aos8.aos8_lldp_neighbors
+    logging_global:
+      redirect: ale.aos8.aos8_logging_global
     ntp:
       redirect: ale.aos8.aos8_ntp
+    ospf_interfaces:
+      redirect: ale.aos8.aos8_ospf_interfaces
     ospfv2:
       redirect: ale.aos8.aos8_ospfv2
+    prefix_lists:
+      redirect: ale.aos8.aos8_prefix_lists
     radius_servers:
       redirect: ale.aos8.aos8_radius_servers
+    route_maps:
+      redirect: ale.aos8.aos8_route_maps
+    service_access:
+      redirect: ale.aos8.aos8_service_access
+    service_bgp_evpn:
+      redirect: ale.aos8.aos8_service_bgp_evpn
+    service_bgp_evpn_node_type:
+      redirect: ale.aos8.aos8_service_bgp_evpn_node_type
+    service_bgp_evpn_route_target:
+      redirect: ale.aos8.aos8_service_bgp_evpn_route_target
+    service_bgp_evpn_site_id_pod_id:
+      redirect: ale.aos8.aos8_service_bgp_evpn_site_id_pod_id
+    service_igmp_mld_proxy:
+      redirect: ale.aos8.aos8_service_igmp_mld_proxy
+    service_redist_source_vrf:
+      redirect: ale.aos8.aos8_service_redist_source_vrf
+    service_sap:
+      redirect: ale.aos8.aos8_service_sap
+    service_spb:
+      redirect: ale.aos8.aos8_service_spb
+    service_vpls:
+      redirect: ale.aos8.aos8_service_vpls
+    service_vxlan:
+      redirect: ale.aos8.aos8_service_vxlan
+    spb_global:
+      redirect: ale.aos8.aos8_spb_global
+    spb_interfaces:
+      redirect: ale.aos8.aos8_spb_interfaces
+    spb_ipvpn:
+      redirect: ale.aos8.aos8_spb_ipvpn
     static_routes:
       redirect: ale.aos8.aos8_static_routes
     switch_security:
       redirect: ale.aos8.aos8_switch_security
     trap_managers:
       redirect: ale.aos8.aos8_trap_managers
+    vlan_members_tagged:
+      redirect: ale.aos8.aos8_vlan_members_tagged
     vlans:
       redirect: ale.aos8.aos8_vlans
+    vrf:
+      redirect: ale.aos8.aos8_vrf
+    vrf_address_family:
+      redirect: ale.aos8.aos8_vrf_address_family
+    vrrp_interfaces:
+      redirect: ale.aos8.aos8_vrrp_interfaces
   modules:
+    bfd_global:
+      redirect: ale.aos8.aos8_bfd_global
+    bfd_interfaces:
+      redirect: ale.aos8.aos8_bfd_interfaces
     bgp:
       redirect: ale.aos8.aos8_bgp
+    bgp_address_family:
+      redirect: ale.aos8.aos8_bgp_address_family
+    bgp_global:
+      redirect: ale.aos8.aos8_bgp_global
     command:
       redirect: ale.aos8.aos8_command
     config:
       redirect: ale.aos8.aos8_config
+    config_backup:
+      redirect: ale.aos8.aos8_config_backup
+    evpn_global:
+      redirect: ale.aos8.aos8_evpn_global
     facts:
       redirect: ale.aos8.aos8_facts
     hostname:
       redirect: ale.aos8.aos8_hostname
+    igmp_snooping:
+      redirect: ale.aos8.aos8_igmp_snooping
+    image_info:
+      redirect: ale.aos8.aos8_image_info
+    interfaces:
+      redirect: ale.aos8.aos8_interfaces
+    ip_anycast_gateway_mac:
+      redirect: ale.aos8.aos8_ip_anycast_gateway_mac
+    ip_bfd_admin_state:
+      redirect: ale.aos8.aos8_ip_bfd_admin_state
+    ip_bfd_echo_interval:
+      redirect: ale.aos8.aos8_ip_bfd_echo_interval
+    ip_bfd_interface:
+      redirect: ale.aos8.aos8_ip_bfd_interface
+    ip_bfd_interface_admin_state:
+      redirect: ale.aos8.aos8_ip_bfd_interface_admin_state
+    ip_bfd_receive:
+      redirect: ale.aos8.aos8_ip_bfd_receive
+    ip_bfd_transmit:
+      redirect: ale.aos8.aos8_ip_bfd_transmit
+    ip_bgp_address_family_evpn:
+      redirect: ale.aos8.aos8_ip_bgp_address_family_evpn
+    ip_bgp_admin_state:
+      redirect: ale.aos8.aos8_ip_bgp_admin_state
+    ip_bgp_autonomous_system:
+      redirect: ale.aos8.aos8_ip_bgp_autonomous_system
+    ip_bgp_bfd_state:
+      redirect: ale.aos8.aos8_ip_bgp_bfd_state
+    ip_bgp_client_to_client_reflection:
+      redirect: ale.aos8.aos8_ip_bgp_client_to_client_reflection
+    ip_bgp_cluster_id:
+      redirect: ale.aos8.aos8_ip_bgp_cluster_id
+    ip_bgp_evpn_fabric_autonomous_system:
+      redirect: ale.aos8.aos8_ip_bgp_evpn_fabric_autonomous_system
+    ip_bgp_neighbor:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor
+    ip_bgp_neighbor_activate_evpn:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_activate_evpn
+    ip_bgp_neighbor_admin_state:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_admin_state
+    ip_bgp_neighbor_bfd_state:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_bfd_state
+    ip_bgp_neighbor_ebgp_multihop:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_ebgp_multihop
+    ip_bgp_neighbor_evpn_nbr_type_fabric:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_evpn_nbr_type_fabric
+    ip_bgp_neighbor_remote_as:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_remote_as
+    ip_bgp_neighbor_route_reflector_client:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_route_reflector_client
+    ip_bgp_neighbor_ttl_security:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_ttl_security
+    ip_bgp_neighbor_update_source:
+      redirect: ale.aos8.aos8_ip_bgp_neighbor_update_source
+    ip_export:
+      redirect: ale.aos8.aos8_ip_export
+    ip_import:
+      redirect: ale.aos8.aos8_ip_import
+    ip_interface:
+      redirect: ale.aos8.aos8_ip_interface
+    ip_interface_anycast_gateway_address:
+      redirect: ale.aos8.aos8_ip_interface_anycast_gateway_address
+    ip_interface_rtr_port:
+      redirect: ale.aos8.aos8_ip_interface_rtr_port
+    ip_load_bgp:
+      redirect: ale.aos8.aos8_ip_load_bgp
+    ip_load_ospf:
+      redirect: ale.aos8.aos8_ip_load_ospf
+    ip_ospf_admin_state:
+      redirect: ale.aos8.aos8_ip_ospf_admin_state
+    ip_ospf_area:
+      redirect: ale.aos8.aos8_ip_ospf_area
+    ip_ospf_bfd_state:
+      redirect: ale.aos8.aos8_ip_ospf_bfd_state
+    ip_ospf_interface:
+      redirect: ale.aos8.aos8_ip_ospf_interface
+    ip_ospf_interface_admin_state:
+      redirect: ale.aos8.aos8_ip_ospf_interface_admin_state
+    ip_ospf_interface_area:
+      redirect: ale.aos8.aos8_ip_ospf_interface_area
+    ip_ospf_interface_bfd_state:
+      redirect: ale.aos8.aos8_ip_ospf_interface_bfd_state
+    ip_ospf_interface_type:
+      redirect: ale.aos8.aos8_ip_ospf_interface_type
+    ip_ospf_spf_timer:
+      redirect: ale.aos8.aos8_ip_ospf_spf_timer
+    ip_pim_interface:
+      redirect: ale.aos8.aos8_ip_pim_interface
+    ip_router_router_id:
+      redirect: ale.aos8.aos8_ip_router_router_id
+    ip_static_route:
+      redirect: ale.aos8.aos8_ip_static_route
     l2_interfaces:
       redirect: ale.aos8.aos8_l2_interfaces
     l3_interfaces:
       redirect: ale.aos8.aos8_l3_interfaces
+    lacp_interfaces:
+      redirect: ale.aos8.aos8_lacp_interfaces
+    lag_interfaces:
+      redirect: ale.aos8.aos8_lag_interfaces
+    linkagg_lacp_agg_actor_admin_key:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_actor_admin_key
+    linkagg_lacp_agg_actor_system_id:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_actor_system_id
+    linkagg_lacp_agg_size:
+      redirect: ale.aos8.aos8_linkagg_lacp_agg_size
+    linkagg_lacp_port_actor_admin_key:
+      redirect: ale.aos8.aos8_linkagg_lacp_port_actor_admin_key
+    linkagg_lacp_port_actor_system_id:
+      redirect: ale.aos8.aos8_linkagg_lacp_port_actor_system_id
+    linkagg_static_agg_size:
+      redirect: ale.aos8.aos8_linkagg_static_agg_size
+    linkagg_static_port_agg:
+      redirect: ale.aos8.aos8_linkagg_static_port_agg
+    lldp_global:
+      redirect: ale.aos8.aos8_lldp_global
+    lldp_neighbors:
+      redirect: ale.aos8.aos8_lldp_neighbors
+    logging_global:
+      redirect: ale.aos8.aos8_logging_global
     ntp:
       redirect: ale.aos8.aos8_ntp
+    ospf_interfaces:
+      redirect: ale.aos8.aos8_ospf_interfaces
     ospfv2:
       redirect: ale.aos8.aos8_ospfv2
+    prefix_lists:
+      redirect: ale.aos8.aos8_prefix_lists
     radius_servers:
       redirect: ale.aos8.aos8_radius_servers
+    route_maps:
+      redirect: ale.aos8.aos8_route_maps
+    service_access:
+      redirect: ale.aos8.aos8_service_access
+    service_bgp_evpn:
+      redirect: ale.aos8.aos8_service_bgp_evpn
+    service_bgp_evpn_node_type:
+      redirect: ale.aos8.aos8_service_bgp_evpn_node_type
+    service_bgp_evpn_route_target:
+      redirect: ale.aos8.aos8_service_bgp_evpn_route_target
+    service_bgp_evpn_site_id_pod_id:
+      redirect: ale.aos8.aos8_service_bgp_evpn_site_id_pod_id
+    service_igmp_mld_proxy:
+      redirect: ale.aos8.aos8_service_igmp_mld_proxy
+    service_redist_source_vrf:
+      redirect: ale.aos8.aos8_service_redist_source_vrf
+    service_sap:
+      redirect: ale.aos8.aos8_service_sap
+    service_spb:
+      redirect: ale.aos8.aos8_service_spb
+    service_vpls:
+      redirect: ale.aos8.aos8_service_vpls
+    service_vxlan:
+      redirect: ale.aos8.aos8_service_vxlan
+    spb_global:
+      redirect: ale.aos8.aos8_spb_global
+    spb_interfaces:
+      redirect: ale.aos8.aos8_spb_interfaces
+    spb_ipvpn:
+      redirect: ale.aos8.aos8_spb_ipvpn
     static_routes:
       redirect: ale.aos8.aos8_static_routes
     switch_security:
       redirect: ale.aos8.aos8_switch_security
     trap_managers:
       redirect: ale.aos8.aos8_trap_managers
+    vlan_members_tagged:
+      redirect: ale.aos8.aos8_vlan_members_tagged
     vlans:
       redirect: ale.aos8.aos8_vlans
+    vrf:
+      redirect: ale.aos8.aos8_vrf
+    vrf_address_family:
+      redirect: ale.aos8.aos8_vrf_address_family
+    vrrp_interfaces:
+      redirect: ale.aos8.aos8_vrrp_interfaces

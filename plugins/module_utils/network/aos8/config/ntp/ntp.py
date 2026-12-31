@@ -18,6 +18,7 @@ class Ntp(Aos8ResourceBase):
     """The aos8_ntp config class"""
 
     RESOURCE = "ntp"
+    NEEDS_VALUES = False
     # values the switch does not show in the configuration snapshot
     DEFAULTS = {"minpoll": 6, "maxpoll": 10, "version": 4}
     FLAGS = ("prefer", "burst", "iburst")

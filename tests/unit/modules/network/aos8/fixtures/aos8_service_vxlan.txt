@@ -1,0 +1,32 @@
+! SVCMGR:
+service access port 1/1/21 vlan-xlation enable description "to server"
+service access port 1/1/22 
+service access port 1/1/23 hybrid enable 
+service access linkagg 10 vlan-xlation enable evpn-ethernet-segment enable multi-homing all-active description "to: hybrid enable"
+service access linkagg 11 vlan-xlation enable evpn-ethernet-segment enable 
+service access linkagg 12 vlan-xlation enable evpn-ethernet-segment enable esi 00:00:04:05:06 
+service bgp-evpn node-type spine 
+service bgp-evpn site-id 1.1 pod-id 1
+service 130 vxlan vnid 1300
+service 131 vxlan vnid 1310 multicast-mode head-end description "c" admin-state disable
+service 170 vpls vplsid 170 signaling ldp
+service 171 vpls vplsid 171 signaling bgp ve-id 5 description "vpls b" stats enable admin-state disable
+service 170 sap port 1/1/21:20 stats enable
+
+! VRF:
+vrf create RED
+! SVCMGR:
+vrf RED service 100 vxlan vnid 1000 bgp-evpn enable multicast-mode head-end description "a: admin-state disable" vlan-xlation enable remove-ingress-tag enable
+vrf RED service 110 vxlan vnid 1100 bgp-evpn enable bridge-type vlan-based broadcast disable unknown-unicast enable vlan-xlation enable admin-state disable
+vrf RED service 150 vxlan vnid 1500 bgp-evpn enable vlan-xlation enable vpn-type fabric-vpn
+vrf RED service 110 bgp-evpn route-target export 1.1.1.2:102
+vrf RED service 110 bgp-evpn route-target both 65001:100
+vrf RED service 100 igmp-mld-proxy enable mld-proxy disable smet-capability disable  smet-on-multihome all
+vrf RED service 150 igmp-mld-proxy enable 
+vrf RED service 150 redist source-vrf EXT  route-map ROUTEMAP_ALLROUTES
+vrf RED service 150 redist source-vrf OTHER  route-map R1
+vrf RED service 150 oism enable
+vrf RED service 100 sap port 1/1/21:0
+vrf RED service 100 sap port 1/1/21:10 un-trusted 6 description "un-trusted 3" admin-state disable
+vrf RED service 100 sap port 1/1/21:30-32
+vrf RED service 100 sap linkagg 10:20 description "x"

@@ -1,0 +1,31 @@
+! VLAN:
+vlan 1 admin-state enable
+vlan 100 admin-state enable
+spb bvlan  4001-4003 admin-state enable
+spb bvlan 4004 admin-state disable
+spb bvlan 4004 name "x y"
+
+! SPB-ISIS:
+spb isis bvlan 4001 ect-id 1
+spb isis bvlan 4002 ect-id 2
+spb isis bvlan 4003 ect-id 16
+spb isis bvlan 4004 ect-id 4
+spb isis control-bvlan 4001
+spb isis bridge-priority 100
+spb isis source-id 0-2a-1d
+spb isis control-address AllL2
+spb isis spf-wait max-wait 2000 second-wait 400
+spb isis graceful-restart helper disable
+spb isis rapid-lsp-converge isid 0.19.137
+spb isis overload-on-boot timeout 60
+spb isis interface port 1/1/1-3
+spb isis load-balance
+spb isis admin-state enable
+spb ipvpn bind vrf USERS isid 10500 gateway 198.51.100.1 all-routes
+
+SPB ISIS Bridge Info:
+  System Id             = 00d0.1ac1.ab28,
+  Control BVLAN         = L1:4001 L2:4001,
+  Admin State           = UP,
+  LSDB Overload         = Disabled,
+  Load Balancing        = enabled

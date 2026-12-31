@@ -1,0 +1,493 @@
+---
+# Generated from the module examples: every documented example runs here.
+- name: Prepare the switch
+  ansible.netcommon.cli_command:
+    command: '{{ item }}'
+  loop:
+    - vrf default
+    - no ip interface "val 31"
+    - no ip interface "val32"
+    - no vrf RED
+    - no vlan 31-33
+    - vrf default
+    - no vrf RED
+    - vrf create RED
+    - vrf default
+    - vlan 31 admin-state enable
+    - vlan 32 admin-state enable
+    - vlan 33 admin-state enable
+    - ip interface "val 31" address 10.31.0.1 mask 255.255.255.0 vlan 31
+    - ip interface "val32" address 10.32.0.1 mask 255.255.255.0 vlan 32
+    - vrf RED ip interface "red33" address 10.33.0.1 mask 255.255.255.0 vlan 33
+    - ip load ospf
+    - ip ospf area 0.0.0.0
+    - ip ospf area 0.0.0.7
+    - ip ospf interface "val 31"
+    - ip ospf interface "val32"
+    - vrf RED ip load ospf
+    - vrf RED ip ospf area 0.0.0.0
+    - vrf RED ip ospf interface "red33"
+    - vrf default
+  changed_when: false
+  failed_when: false
+- name: Run the test cases and always restore the switch
+  block:
+    - name: Read the release of the switch
+      ansible.netcommon.cli_command:
+        command: show system
+      register: release
+    - name: Set the area of two interfaces
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+            area_id: 0.0.0.0
+          - interface_name: red33
+            area_id: 0.0.0.0
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val 31" area 0.0.0.0', 'vrf RED ip ospf interface "red33" area 0.0.0.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31" area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf interface "red33" area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Set the area of two interfaces (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+            area_id: 0.0.0.0
+          - interface_name: red33
+            area_id: 0.0.0.0
+            vrf_name: RED
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an interface already set and another one in the same list
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+            area_id: 0.0.0.0
+            default: true
+          - interface_name: val32
+            area_id: 0.0.0.7
+        state: merged
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['ip ospf interface "val32" area 0.0.0.7']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31" area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val32" area 0.0.0.7'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Give an interface already set and another one in the same list (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+            area_id: 0.0.0.0
+            default: true
+          - interface_name: val32
+            area_id: 0.0.0.7
+        state: merged
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move an interface to another area, given as a number
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: red33
+            vrf_name: RED
+            area_id: '9'
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip ospf interface "red33" area 0.0.0.9']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip ospf interface "red33" area 0.0.0.9'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move an interface to another area, given as a number (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: red33
+            vrf_name: RED
+            area_id: '9'
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Move it back
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: red33
+            vrf_name: RED
+            area_id: '0'
+        state: replaced
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED ip ospf interface "red33" area 0.0.0.0']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''vrf RED ip ospf interface "red33" area 0.0.0.0'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val32" area 0.0.0.7'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Move it back (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: red33
+            vrf_name: RED
+            area_id: '0'
+        state: replaced
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Use an interface that OSPF does not have
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: nothere
+            area_id: 0.0.0.0
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('refused the command')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('nothere')
+        fail_msg: '{{ cli.stdout }}'
+    - name: Read the area from the switch
+      ale.aos8.aos8_ip_ospf_interface_area:
+        state: gathered
+      register: result
+    - name: Check the gathered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.gathered | length == 3
+          - '{''interface_name'': ''val32'', ''area_id'': ''0.0.0.7''} in result.gathered'
+          - '{''interface_name'': ''red33'', ''area_id'': ''0.0.0.0'', ''vrf_name'': ''RED''} in result.gathered'
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip ospf interface "val 31" type point-to-point
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" type point-to-point
+      changed_when: false
+    - name: Prepare the case - ip ospf interface "val 31" cost 7
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" cost 7
+      changed_when: false
+    - name: Prepare the case - ip ospf interface "val 31" admin-state enable
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" admin-state enable
+      changed_when: false
+    - name: Remove the area of an interface (its other settings are kept)
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip ospf interface "val 31"'' in result.commands'
+          - '''ip ospf interface "val 31"'' in result.commands'
+          - '''ip ospf interface "val 31" type point-to-point'' in result.commands'
+          - '''ip ospf interface "val 31" cost 7'' in result.commands'
+          - '''ip ospf interface "val 31" admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val 31" type point-to-point'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val 31" cost 7'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val 31" admin-state enable'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val32" area 0.0.0.7'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"val 31" area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the area of an interface (its other settings are kept) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Prepare the case - ip ospf interface "val 31" area 0.0.0.0
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" area 0.0.0.0
+      changed_when: false
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Prepare the case - ip ospf interface "val 31" auth-type md5
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" auth-type md5
+      changed_when: false
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Prepare the case - ip ospf interface "val 31" md5 1
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" md5 1
+      changed_when: false
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Prepare the case - ip ospf interface "val 31" md5 1 key labkey12
+      ansible.netcommon.cli_command:
+        command: ip ospf interface "val 31" md5 1 key labkey12
+      changed_when: false
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Remove the area of an interface with a key (the key is kept)
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip ospf interface "val 31"'' in result.commands'
+          - '''ip ospf interface "val 31"'' in result.commands'
+          - '''ip ospf interface "val 31" auth-type md5'' in result.commands'
+          - '''ip ospf interface "val 31" md5 1'' in result.commands'
+          - '''ip ospf interface "val 31" md5 1 encrypt-key ********'' in result.commands'
+          - '''ip ospf interface "val 31" admin-state enable'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - cli.stdout is not search('"val 31" area')
+          - cli.stdout is search('ip ospf interface "val 31" md5 1 encrypt-key [0-9a-f]+')
+        fail_msg: '{{ cli.stdout }}'
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: 'Remove the area of an interface with a key (the key is kept) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+        state: deleted
+      register: result
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+      when: '''8.11.162.R01'' in release.stdout'
+    - name: Keep the area of one interface (the others lose it)
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val32
+            area_id: 0.0.0.7
+        state: overridden
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - result.commands == ['vrf RED no ip ospf interface "red33"', 'vrf RED ip ospf interface "red33"']
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val32" area 0.0.0.7'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf interface "red33"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('"red33" area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Keep the area of one interface (the others lose it) (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val32
+            area_id: 0.0.0.7
+        state: overridden
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Give an interface without an area
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: val 31
+        state: merged
+      register: result
+      failed_when: false
+    - name: Check that the task is refused
+      ansible.builtin.assert:
+        that:
+          - result.msg is search('val 31 needs area_id')
+          - result is not changed
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val32" area 0.0.0.7'' in cli.stdout_lines | map(''trim'')'
+        fail_msg: '{{ cli.stdout }}'
+    - name: Prepare the case - vrf RED ip ospf interface "red33" area 0.0.0.0
+      ansible.netcommon.cli_command:
+        command: vrf RED ip ospf interface "red33" area 0.0.0.0
+      changed_when: false
+    - name: Remove the area of every interface
+      ale.aos8.aos8_ip_ospf_interface_area:
+        state: deleted
+      register: result
+    - name: Check the commands sent
+      ansible.builtin.assert:
+        that:
+          - result is changed
+          - '''no ip ospf interface "val32"'' in result.commands'
+          - '''ip ospf interface "val32"'' in result.commands'
+          - '''vrf RED no ip ospf interface "red33"'' in result.commands'
+          - '''vrf RED ip ospf interface "red33"'' in result.commands'
+        fail_msg: '{{ result | to_json }}'
+    - name: Read the configuration of the switch
+      ansible.netcommon.cli_command:
+        command: show configuration snapshot ospf
+      register: cli
+    - name: Check the configuration of the switch
+      ansible.builtin.assert:
+        that:
+          - '''ip ospf interface "val 31"'' in cli.stdout_lines | map(''trim'')'
+          - '''ip ospf interface "val32"'' in cli.stdout_lines | map(''trim'')'
+          - '''vrf RED ip ospf interface "red33"'' in cli.stdout_lines | map(''trim'')'
+          - cli.stdout is not search('ospf interface .* area')
+        fail_msg: '{{ cli.stdout }}'
+    - name: 'Remove the area of every interface (run again: nothing changes)'
+      ale.aos8.aos8_ip_ospf_interface_area:
+        state: deleted
+      register: result
+    - name: Check that the second run changed nothing
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.commands == []
+        fail_msg: '{{ result | to_json }}'
+    - name: Show the commands without connecting to the switch
+      ale.aos8.aos8_ip_ospf_interface_area:
+        config:
+          - interface_name: users
+            area_id: 0.0.0.7
+            vrf_name: BLUE
+        state: rendered
+      register: result
+    - name: Check the rendered data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - result.rendered == ['vrf BLUE ip ospf interface "users" area 0.0.0.7']
+        fail_msg: '{{ result | to_json }}'
+    - name: Convert configuration lines into structured data
+      ale.aos8.aos8_ip_ospf_interface_area:
+        running_config: |
+          ip ospf interface "users"
+          ip ospf interface "users" area 0.0.0.0
+        state: parsed
+      register: result
+    - name: Check the parsed data
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - 'result.parsed == [{''interface_name'': ''users'', ''area_id'': ''0.0.0.0''}]'
+        fail_msg: '{{ result | to_json }}'
+  always:
+    - name: Restore the switch
+      ansible.netcommon.cli_command:
+        command: '{{ item }}'
+      loop:
+        - vrf default
+        - no ip ospf interface "val 31"
+        - no ip ospf interface "val32"
+        - no ip ospf area 0.0.0.7
+        - no ip ospf area 0.0.0.0
+        - vrf default
+        - no ip interface "val 31"
+        - no ip interface "val32"
+        - no vrf RED
+        - no vlan 31-33
+      changed_when: false
+      failed_when: false
